@@ -259,7 +259,7 @@ export function CreateSubscriptionModal({
                 value={values.endDate}
                 onChange={(event) => updateField("endDate", event.target.value)}
                 disabled={loading}
-                hint="Optional — leave empty for open-ended membership."
+                hint="A cash payment sets this to one calendar month from the current end date."
               />
             </div>
 

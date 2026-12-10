@@ -7,7 +7,6 @@ import { Select } from "@/components/ui/Select";
 import { ApiClientError, apiGet, apiPost } from "@/lib/api-client";
 import {
   CREATE_PAYMENT_STATUS_OPTIONS,
-  RECEIVED_METHOD_OPTIONS,
   defaultDueDateForMonth,
   formatMonthLabel,
   requiresReceivedMethod,
@@ -21,7 +20,6 @@ import type {
   OwnerClientListItem,
   OwnerSubscriptionListItem,
   OwnerSubscriptionsResponse,
-  PaymentMethod,
   PaymentStatus,
 } from "@/types/api";
 
@@ -40,7 +38,6 @@ interface FormState {
   currency: string;
   dueDate: string;
   status: PaymentStatus;
-  paymentMethod: PaymentMethod | "";
   paymentDate: string;
   notes: string;
 }
@@ -53,7 +50,6 @@ function createInitialFormState(selectedMonth: MonthSelection): FormState {
     currency: "USD",
     dueDate: defaultDueDateForMonth(selectedMonth),
     status: "UNPAID",
-    paymentMethod: "",
     paymentDate: todayDateInputValue(),
     notes: "",
   };
@@ -176,7 +172,6 @@ export function CreatePaymentModal({
       if (key === "status") {
         const status = value as PaymentStatus;
         if (!requiresReceivedMethod(status)) {
-          next.paymentMethod = "";
           next.paymentDate = "";
         } else if (!next.paymentDate) {
           next.paymentDate = todayDateInputValue();
@@ -209,11 +204,6 @@ export function CreatePaymentModal({
       setSubmitError("Currency must be a 3-letter code.");
       return;
     }
-    if (showReceivedFields && !values.paymentMethod) {
-      setSubmitError("Select how the payment was received.");
-      return;
-    }
-
     setLoading(true);
 
     try {
@@ -227,15 +217,20 @@ export function CreatePaymentModal({
         notes: values.notes.trim() || undefined,
       };
 
-      if (showReceivedFields && values.paymentMethod) {
-        payload.paymentMethod = values.paymentMethod;
+      payload.paymentMethod = "CASH";
+
+      if (showReceivedFields) {
         payload.paymentDate = values.paymentDate
           ? toIsoDateTimeFromDateInput(values.paymentDate)
           : new Date().toISOString();
       }
 
       await apiPost<CreatePaymentResponse>("/api/owner/payments", payload);
-      onSuccess("Payment created successfully.");
+      onSuccess(
+        values.status === "PAID"
+          ? "Cash payment recorded. Membership now runs one calendar month from the day it was due to end."
+          : "Cash payment recorded.",
+      );
       onClose();
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -345,33 +340,22 @@ export function CreatePaymentModal({
               usePlaceholderOption={false}
             />
               {showReceivedFields ? (
-                <>
-                  <Select
-                    label="Payment received by"
-                    value={values.paymentMethod}
-                    options={RECEIVED_METHOD_OPTIONS}
-                    onChange={(value) => updateField("paymentMethod", value as PaymentMethod)}
-                    disabled={loading}
-                    placeholder="Select received method"
-                    hint="Record the actual method the client used."
-                  />
-                  <Input
-                    label="Paid date"
-                    type="date"
-                    value={values.paymentDate}
-                    onChange={(event) => updateField("paymentDate", event.target.value)}
-                    required
-                    disabled={loading}
-                  />
-                </>
+                <Input
+                  label="Paid date"
+                  type="date"
+                  value={values.paymentDate}
+                  onChange={(event) => updateField("paymentDate", event.target.value)}
+                  required
+                  disabled={loading}
+                />
               ) : null}
             </div>
 
-            {!showReceivedFields ? (
-              <p className="afc-payment-method-helper">
-                Payment method will be recorded once the payment is received.
-              </p>
-            ) : null}
+            <p className="afc-payment-method-helper">
+              {showReceivedFields
+                ? "Cash only. Marking this paid extends the membership by one calendar month from the day it currently ends."
+                : "Cash only. The membership month starts when this payment is marked paid."}
+            </p>
 
             <div className="mt-4">
               <label

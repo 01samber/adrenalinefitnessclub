@@ -252,7 +252,7 @@ export function UpdateSubscriptionModal({
                 value={values.endDate}
                 onChange={(event) => updateField("endDate", event.target.value)}
                 disabled={loading}
-                hint="Leave empty to clear the end date."
+                hint="A cash payment moves this forward by one calendar month from this date."
               />
             </div>
 

@@ -1,8 +1,16 @@
+export const MEMBERSHIP_PAYMENT_MESSAGE =
+  "Kindly pay for the membership in order to get access to the platform and the gym.";
+
 export const FROZEN_LOGIN_MESSAGE =
   "Your account is frozen. Please contact the coach or gym owner.";
 
 export const INVALID_CREDENTIALS_MESSAGE =
   "Invalid email or password. Please try again.";
+
+const MEMBERSHIP_SIGNALS = [
+  "kindly pay for the membership",
+  "pay for the membership in order to get access",
+];
 
 const FROZEN_SIGNALS = [
   "frozen",
@@ -48,6 +56,19 @@ function collectLoginErrorText(result: {
   return parts.join(" ").toLowerCase();
 }
 
+export function isMembershipPaymentMessage(message: string): boolean {
+  const text = message.toLowerCase();
+  return MEMBERSHIP_SIGNALS.some((signal) => text.includes(signal));
+}
+
+export function isMembershipPaymentError(result: {
+  error?: string | null;
+  url?: string | null;
+}): boolean {
+  const text = collectLoginErrorText(result);
+  return MEMBERSHIP_SIGNALS.some((signal) => text.includes(signal));
+}
+
 export function isFrozenLoginError(result: {
   error?: string | null;
   url?: string | null;
@@ -65,6 +86,10 @@ export function resolveLoginErrorMessage(result: {
   error?: string | null;
   url?: string | null;
 }): string {
+  if (isMembershipPaymentError(result)) {
+    return MEMBERSHIP_PAYMENT_MESSAGE;
+  }
+
   if (isFrozenLoginError(result)) {
     return FROZEN_LOGIN_MESSAGE;
   }

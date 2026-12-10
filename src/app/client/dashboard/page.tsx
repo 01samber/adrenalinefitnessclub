@@ -12,6 +12,7 @@ import { PaymentSummaryCard } from "@/components/client/PaymentSummaryCard";
 import { ProfileGoalCard } from "@/components/client/ProfileGoalCard";
 import { SubscriptionSummaryCard } from "@/components/client/SubscriptionSummaryCard";
 import { AppShell } from "@/components/layout/AppShell";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { HeroBand } from "@/components/ui/HeroBand";
 import { StatCard } from "@/components/ui/StatCard";
@@ -19,7 +20,9 @@ import { ApiClientError, apiGet } from "@/lib/api-client";
 import { clientSidebarItems } from "@/lib/client-sidebar";
 import {
   FROZEN_LOGIN_MESSAGE,
+  MEMBERSHIP_PAYMENT_MESSAGE,
   isFrozenAccessMessage,
+  isMembershipPaymentMessage,
 } from "@/lib/login-errors";
 import {
   isPaymentAttention,
@@ -54,9 +57,11 @@ function ClientDashboardContent() {
             setError("Session expired. Please sign in again.");
           } else if (err instanceof ApiClientError && err.status === 403) {
             setError(
-              isFrozenAccessMessage(err.message)
-                ? FROZEN_LOGIN_MESSAGE
-                : "You do not have permission to view this page.",
+              isMembershipPaymentMessage(err.message)
+                ? MEMBERSHIP_PAYMENT_MESSAGE
+                : isFrozenAccessMessage(err.message)
+                  ? FROZEN_LOGIN_MESSAGE
+                  : "You do not have permission to view this page.",
             );
           } else {
             setError(
@@ -101,6 +106,27 @@ function ClientDashboardContent() {
     }
     return "Performance counts and session details live in the snapshot grid below.";
   })();
+
+  if (!loading && isMembershipPaymentMessage(error)) {
+    return (
+      <div className="afc-gradient-bg flex min-h-screen items-center justify-center px-6">
+        <div className="afc-surface max-w-lg rounded-2xl p-8 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-afc-gold">
+            Membership
+          </p>
+          <h1 className="mt-3 text-2xl font-semibold text-afc-white">
+            Payment required
+          </h1>
+          <p className="mt-4 text-base leading-7 text-afc-soft-grey">
+            {MEMBERSHIP_PAYMENT_MESSAGE}
+          </p>
+          <div className="mt-6 flex justify-center">
+            <LogoutButton variant="primary" size="md" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <AppShell

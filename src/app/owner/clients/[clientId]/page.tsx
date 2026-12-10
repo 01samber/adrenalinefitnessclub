@@ -210,7 +210,7 @@ function PaymentRow({ payment, stacked = false }: PaymentRowProps) {
           </div>
           <div className="flex justify-between gap-3">
             <dt className="text-afc-soft-grey">Method</dt>
-            <dd className="text-afc-white">{payment.paymentMethod}</dd>
+            <dd className="text-afc-white">Cash</dd>
           </div>
         </dl>
       </article>
@@ -237,7 +237,7 @@ function PaymentRow({ payment, stacked = false }: PaymentRowProps) {
         {formatDate(payment.paymentDate)}
       </td>
       <td className="px-4 py-3.5 text-sm text-afc-soft-grey">
-        {payment.paymentMethod}
+        Cash
       </td>
     </tr>
   );

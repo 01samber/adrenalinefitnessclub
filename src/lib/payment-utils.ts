@@ -2,7 +2,6 @@ import type {
   MonthSelection,
   OwnerPayment,
   OwnerPaymentsSummary,
-  PaymentMethod,
   PaymentPageSummary,
   PaymentStatus,
 } from "@/types/api";
@@ -16,24 +15,12 @@ export const PAYMENT_STATUS_OPTIONS: { value: PaymentStatus | ""; label: string 
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
-export const RECEIVED_METHOD_OPTIONS: { value: PaymentMethod; label: string }[] = [
-  { value: "CARD", label: "Card" },
-  { value: "CASH", label: "Cash" },
-  { value: "OMT", label: "OMT" },
-];
-
 export const CREATE_PAYMENT_STATUS_OPTIONS: { value: PaymentStatus; label: string }[] = [
   { value: "UNPAID", label: "Unpaid" },
   { value: "PAID", label: "Paid" },
   { value: "PARTIAL", label: "Partial" },
   { value: "OVERDUE", label: "Overdue" },
 ];
-
-const RECEIVED_METHOD_LABELS: Record<string, string> = {
-  CARD: "Card",
-  CASH: "Cash",
-  OMT: "OMT",
-};
 
 export function getCurrentMonthSelection(): MonthSelection {
   const now = new Date();
@@ -129,28 +116,20 @@ export function requiresReceivedMethod(status: PaymentStatus) {
   return status === "PAID" || status === "PARTIAL";
 }
 
-export function isRecordedReceivedMethod(method: string) {
-  return method === "CARD" || method === "CASH" || method === "OMT";
-}
-
 export function formatReceivedThrough(payment: OwnerPayment) {
-  const { status, paymentMethod } = payment;
-
-  if (status === "UNPAID" || status === "OVERDUE" || status === "CANCELLED") {
-    if (isRecordedReceivedMethod(paymentMethod)) {
-      return `Previously recorded · ${RECEIVED_METHOD_LABELS[paymentMethod]}`;
-    }
-    return "Pending receipt";
+  if (payment.status === "PAID") {
+    return "Received in cash";
   }
 
-  if (status === "PAID" || status === "PARTIAL") {
-    if (isRecordedReceivedMethod(paymentMethod)) {
-      return `Received through ${RECEIVED_METHOD_LABELS[paymentMethod]}`;
-    }
-    return "Method not recorded";
+  if (payment.status === "PARTIAL") {
+    return "Partial payment received in cash";
   }
 
-  return "Pending receipt";
+  if (payment.status === "CANCELLED") {
+    return "Cash payment cancelled";
+  }
+
+  return "Cash payment not received yet";
 }
 
 export function formatPaymentMoney(amount: string, currency: string) {
@@ -382,9 +361,9 @@ export function statusUpdateConfirmTitle(status: PaymentStatus) {
 export function statusUpdateConfirmCopy(status: PaymentStatus) {
   switch (status) {
     case "PAID":
-      return "Record how the payment was received. This reflects the actual method the client used.";
+      return "This records a cash payment and extends the membership by one calendar month from the day it currently ends.";
     case "PARTIAL":
-      return "Record how the partial payment was received.";
+      return "Partial cash is recorded. The membership month extends only when the payment is marked paid in full.";
     case "CANCELLED":
       return "This payment will be marked cancelled and kept in the historical record.";
     case "OVERDUE":

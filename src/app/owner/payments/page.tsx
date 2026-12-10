@@ -47,7 +47,6 @@ import type {
   OwnerSubscriptionsResponse,
   PaymentStatus,
   PaymentStatusFilter,
-  PaymentMethod,
   UpdatePaymentStatusResponse,
 } from "@/types/api";
 
@@ -409,7 +408,7 @@ function PaymentsContent() {
     setSuccessMessage("");
   }
 
-  async function confirmStatusUpdate(paymentMethod?: PaymentMethod) {
+  async function confirmStatusUpdate() {
     if (!statusTarget || !nextStatus) return;
 
     setStatusUpdating(true);
@@ -421,10 +420,14 @@ function PaymentsContent() {
         `/api/owner/payments/${statusTarget.id}/status`,
         {
           status: nextStatus,
-          ...(paymentMethod ? { paymentMethod } : {}),
+          paymentMethod: "CASH",
         },
       );
-      setSuccessMessage(`Payment marked as ${nextStatus.toLowerCase()}.`);
+      setSuccessMessage(
+        nextStatus === "PAID"
+          ? "Cash payment recorded. Membership now runs one calendar month from the day it was due to end."
+          : `Payment marked as ${nextStatus.toLowerCase()}.`,
+      );
       setStatusModalOpen(false);
       setStatusTarget(null);
       setNextStatus(null);
@@ -841,7 +844,7 @@ function PaymentsContent() {
           setStatusTarget(null);
           setNextStatus(null);
         }}
-        onConfirm={(paymentMethod) => void confirmStatusUpdate(paymentMethod)}
+        onConfirm={() => void confirmStatusUpdate()}
       />
     </AppShell>
   );

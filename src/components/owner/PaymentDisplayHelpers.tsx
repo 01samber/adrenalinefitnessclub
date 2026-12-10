@@ -4,11 +4,11 @@ import type { OwnerPayment } from "@/types/api";
 export function ReceivedThroughBadge({ payment }: { payment: OwnerPayment }) {
   const label = formatReceivedThrough(payment);
 
-  if (label === "Pending receipt") {
+  if (label === "Cash payment not received yet") {
     return <span className="afc-payment-method-pending">{label}</span>;
   }
 
-  if (label === "Method not recorded") {
+  if (label === "Cash payment cancelled") {
     return <span className="afc-payment-method-missing">{label}</span>;
   }
 

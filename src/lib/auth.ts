@@ -3,6 +3,8 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import prisma from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
+import { MEMBERSHIP_PAYMENT_MESSAGE } from "@/lib/login-errors";
+import { syncClientMembership } from "@/server/services/membership.service";
 import { loginSchema } from "@/server/validations/auth.validation";
 
 const FROZEN_ACCOUNT_MESSAGE =
@@ -75,6 +77,14 @@ export const authOptions: NextAuthOptions = {
 
         if (!isLoginAllowed(user.status)) {
           return null;
+        }
+
+        if (user.role === "CLIENT") {
+          const access = await syncClientMembership(user.id);
+
+          if (access.blocked) {
+            throw new Error(MEMBERSHIP_PAYMENT_MESSAGE);
+          }
         }
 
         await prisma.user.update({

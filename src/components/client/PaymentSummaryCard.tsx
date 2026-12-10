@@ -33,7 +33,7 @@ function PaymentTimelineItem({ payment }: { payment: ClientPayment }) {
           {payment.status}
         </Badge>
       </div>
-      <p className="mt-2 text-xs text-afc-soft-grey">{payment.paymentMethod}</p>
+      <p className="mt-2 text-xs text-afc-soft-grey">Cash</p>
     </li>
   );
 }
@@ -73,7 +73,7 @@ export function PaymentSummaryCard({
               label="Paid on"
               value={formatClientDate(latestPayment.paymentDate)}
             />
-            <DataRow label="Method" value={latestPayment.paymentMethod} />
+            <DataRow label="Method" value="Cash" />
           </div>
 
           {recentPayments.length > 1 ? (

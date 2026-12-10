@@ -62,11 +62,6 @@ enum PaymentStatus {
 
 enum PaymentMethod {
   CASH
-  CARD
-  BANK_TRANSFER
-  WHISH
-  OMT
-  OTHER
 }
 
 enum ReminderStatus {

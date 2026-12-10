@@ -7,6 +7,10 @@ import {
 import { NotFoundError } from "@/lib/api-errors";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/server/services/audit-log.service";
+import {
+  applyCashMembershipRenewal,
+  syncDueMemberships,
+} from "@/server/services/membership.service";
 import type {
   CreatePaymentInput,
   PaymentListQuery,
@@ -98,6 +102,8 @@ function buildPaymentWhere(
 }
 
 export async function listOwnerPayments(query: PaymentListQuery) {
+  await syncDueMemberships();
+
   const { page, limit, skip } = parsePagination(query);
   const where = buildPaymentWhere(query);
 
@@ -139,10 +145,18 @@ export async function createPayment(
       paymentDate: input.paymentDate ? new Date(input.paymentDate) : null,
       dueDate: toDateOnly(input.dueDate),
       status: input.status,
-      paymentMethod: input.paymentMethod ?? PaymentMethod.OTHER,
+      paymentMethod: PaymentMethod.CASH,
       notes: input.notes ?? null,
     },
   });
+
+  if (input.status === PaymentStatus.PAID) {
+    await applyCashMembershipRenewal({
+      clientId: input.clientId,
+      subscriptionId: input.subscriptionId ?? null,
+      paidOn: payment.paymentDate ?? new Date(),
+    });
+  }
 
   await createAuditLog({
     actorUserId,
@@ -178,13 +192,21 @@ export async function updatePaymentStatus(
           : input.status === PaymentStatus.PAID && !existing.paymentDate
             ? new Date()
             : existing.paymentDate,
-      paymentMethod:
-        input.paymentMethod !== undefined
-          ? input.paymentMethod
-          : existing.paymentMethod,
+      paymentMethod: PaymentMethod.CASH,
       notes: input.notes ?? existing.notes,
     },
   });
+
+  if (
+    input.status === PaymentStatus.PAID &&
+    existing.status !== PaymentStatus.PAID
+  ) {
+    await applyCashMembershipRenewal({
+      clientId: payment.clientId,
+      subscriptionId: payment.subscriptionId,
+      paidOn: payment.paymentDate ?? new Date(),
+    });
+  }
 
   await createAuditLog({
     actorUserId,

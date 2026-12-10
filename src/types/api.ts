@@ -437,13 +437,7 @@ export type PaymentStatus =
   | "OVERDUE"
   | "CANCELLED";
 
-export type PaymentMethod =
-  | "CASH"
-  | "CARD"
-  | "BANK_TRANSFER"
-  | "WHISH"
-  | "OMT"
-  | "OTHER";
+export type PaymentMethod = "CASH";
 
 export type PaymentStatusFilter = "" | PaymentStatus;
 
@@ -493,7 +487,7 @@ export interface CreatePaymentInput {
   paymentDate?: string | null;
   dueDate: string;
   status?: PaymentStatus;
-  paymentMethod: PaymentMethod;
+  paymentMethod?: PaymentMethod;
   notes?: string;
 }
 
