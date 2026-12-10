@@ -11,6 +11,7 @@ import type { MeasurementListQuery } from "@/server/validations/measurement.vali
 import { parsePagination, paginate } from "@/server/utils/pagination";
 import { toSafeUser } from "@/server/utils/safe-user";
 import { countUnreadNotifications, listUserNotifications } from "@/server/services/notification.service";
+import { membershipQuoteForClient } from "@/server/services/pricing.service";
 
 export async function getClientMe(userId: string) {
   const user = await prisma.user.findUnique({
@@ -37,6 +38,7 @@ export async function getClientMe(userId: string) {
     recentBodyMeasurements,
     recentBookings,
     progressNotes,
+    membershipQuote,
   ] = await Promise.all([
     prisma.subscription.findFirst({
       where: { clientId: userId, status: SubscriptionStatus.ACTIVE },
@@ -82,6 +84,7 @@ export async function getClientMe(userId: string) {
       orderBy: { createdAt: "desc" },
       take: 10,
     }),
+    membershipQuoteForClient(userId),
   ]);
 
   return {
@@ -99,6 +102,7 @@ export async function getClientMe(userId: string) {
     progressNotes,
     unreadNotificationsCount: unreadNotifications,
     notifications,
+    membershipQuote,
   };
 }
 

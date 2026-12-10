@@ -218,6 +218,7 @@ function ClientDashboardContent() {
             <SubscriptionSummaryCard
               subscription={subscription}
               assignedPlanName={data.assignedPlan?.name}
+              membershipQuote={data.membershipQuote}
             />
           </div>
 

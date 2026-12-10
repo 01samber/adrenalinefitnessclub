@@ -6,16 +6,18 @@ import {
   formatClientDate,
   subscriptionStatusVariant,
 } from "@/lib/client-utils";
-import type { ClientSubscription } from "@/types/api";
+import type { ClientSubscription, MembershipQuote } from "@/types/api";
 
 interface SubscriptionSummaryCardProps {
   subscription: ClientSubscription | null;
   assignedPlanName?: string | null;
+  membershipQuote?: MembershipQuote | null;
 }
 
 export function SubscriptionSummaryCard({
   subscription,
   assignedPlanName,
+  membershipQuote,
 }: SubscriptionSummaryCardProps) {
   const plan = subscription?.plan;
 
@@ -52,8 +54,30 @@ export function SubscriptionSummaryCard({
           />
           <DataRow
             label="Monthly price"
-            value={formatClientCurrency(plan.monthlyPrice, plan.currency)}
+            value={formatClientCurrency(
+              membershipQuote?.listPrice ?? plan.monthlyPrice,
+              membershipQuote?.currency ?? plan.currency,
+            )}
           />
+          {membershipQuote?.discount ? (
+            <>
+              <DataRow
+                label="Your discount"
+                value={
+                  membershipQuote.discount.type === "PERCENT"
+                    ? `${Number(membershipQuote.discount.value)}%`
+                    : formatClientCurrency(
+                        membershipQuote.discount.amount,
+                        membershipQuote.currency,
+                      )
+                }
+              />
+              <DataRow
+                label="Your price"
+                value={formatClientCurrency(membershipQuote.price, membershipQuote.currency)}
+              />
+            </>
+          ) : null}
           <DataRow label="Start date" value={formatClientDate(subscription.startDate)} />
           <DataRow label="End date" value={formatClientDate(subscription.endDate)} />
           <DataRow

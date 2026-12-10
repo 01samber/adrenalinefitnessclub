@@ -9,20 +9,8 @@ export const clientSidebarItems: SidebarItem[] = [
     disabled: true,
     badge: "Soon",
   },
-  {
-    label: "Sessions",
-    href: "/client/bookings",
-    icon: "sessions",
-    disabled: true,
-    badge: "Soon",
-  },
-  {
-    label: "Progress",
-    href: "/client/progress",
-    icon: "progress",
-    disabled: true,
-    badge: "Soon",
-  },
+  { label: "Sessions", href: "/client/bookings", icon: "sessions" },
+  { label: "Progress", href: "/client/progress", icon: "progress" },
   {
     label: "Alerts",
     href: "/client/notifications",

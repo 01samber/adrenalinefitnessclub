@@ -93,6 +93,11 @@ enum WearableProvider {
   MANUAL
 }
 
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
 enum WearableConnectionStatus {
   CONNECTED
   DISCONNECTED
@@ -184,6 +189,7 @@ model User {
   progressNotes    ProgressNote[]   @relation("ProgressNoteClient")
   wearableConnections WearableConnection[] @relation("WearableConnectionClient")
   wearableMetrics  WearableMetric[] @relation("WearableMetricClient")
+  clientDiscount   ClientDiscount?
   clientBookings   Booking[]        @relation("BookingClient")
   clientWorkoutSessions WorkoutSession[] @relation("WorkoutSessionClient")
   notifications    Notification[]
@@ -412,13 +418,29 @@ model FitnessReferenceRange {
   @@map("fitness_reference_ranges")
 }
 
-// ─── Wearable Integration Foundation ─────────────────────────────────────────
+// ─── Per-athlete membership discounts ────────────────────────────────────────
 
-/// Wearable device connection per client (integration not implemented yet).
+/// Visible only on the athlete it belongs to. List prices stay on the plan.
+model ClientDiscount {
+  id           String       @id @default(cuid())
+  clientId     String       @unique
+  discountType DiscountType
+  value        Decimal      @db.Decimal(10, 2)
+  note         String?
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  client User @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  @@map("client_discounts")
+}
+
 model WearableConnection {
   id             String                   @id @default(cuid())
   clientId       String
   provider       WearableProvider
+  deviceLabel    String?
   externalUserId String?
   status         WearableConnectionStatus @default(DISCONNECTED)
   connectedAt    DateTime?

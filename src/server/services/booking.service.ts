@@ -70,6 +70,9 @@ export async function listOwnerBookings(query: BookingListQuery) {
   const [items, total] = await Promise.all([
     prisma.booking.findMany({
       where,
+      include: {
+        client: { select: { id: true, fullName: true, email: true } },
+      },
       orderBy: { startTime: "desc" },
       skip,
       take: limit,

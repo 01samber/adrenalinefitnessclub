@@ -428,6 +428,21 @@ export interface ClientMeData {
   progressNotes: ClientProgressNote[];
   unreadNotificationsCount: number;
   notifications: ClientNotification[];
+  membershipQuote: MembershipQuote | null;
+}
+
+export interface MembershipQuote {
+  planName: string;
+  sessionsPerWeek: number;
+  listPrice: string;
+  currency: string;
+  discount: {
+    type: "PERCENT" | "FIXED";
+    value: string;
+    amount: string;
+    note: string | null;
+  } | null;
+  price: string;
 }
 
 export type PaymentStatus =
