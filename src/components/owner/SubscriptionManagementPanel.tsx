@@ -50,6 +50,7 @@ function toListItem(subscription: ClientSubscription): OwnerSubscriptionListItem
     nextBillingDate: subscription.nextBillingDate,
     status: subscription.status,
     autoRenew: subscription.autoRenew,
+    includesPtSession: subscription.includesPtSession,
     createdAt: subscription.createdAt,
     updatedAt: subscription.updatedAt,
     client: null,

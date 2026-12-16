@@ -32,6 +32,7 @@ interface FormState {
   endDate: string;
   nextBillingDate: string;
   autoRenew: boolean;
+  includesPtSession: boolean;
 }
 
 function createInitialFormState(presetClientId?: string): FormState {
@@ -43,6 +44,7 @@ function createInitialFormState(presetClientId?: string): FormState {
     endDate: "",
     nextBillingDate: defaultNextBillingDate(startDate),
     autoRenew: true,
+    includesPtSession: false,
   };
 }
 
@@ -60,6 +62,7 @@ export function CreateSubscriptionModal({
   const [plansLoading, setPlansLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [ptOffer, setPtOffer] = useState<{ price: string; currency: string; name: string } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -86,8 +89,14 @@ export function CreateSubscriptionModal({
     async function fetchPlans() {
       setPlansLoading(true);
       try {
-        const result = await apiGet<OwnerPlansResponse>("/api/owner/plans");
-        if (!cancelled) setPlans(result.items);
+        const [result, ptResult] = await Promise.all([
+          apiGet<OwnerPlansResponse>("/api/owner/plans"),
+          apiGet<{ offer: { price: string; currency: string; name: string } | null }>("/api/owner/pt-session"),
+        ]);
+        if (!cancelled) {
+          setPlans(result.items);
+          setPtOffer(ptResult.offer);
+        }
       } catch {
         if (!cancelled) setPlans([]);
       } finally {
@@ -161,6 +170,7 @@ export function CreateSubscriptionModal({
         startDate: values.startDate,
         status: "ACTIVE",
         autoRenew: values.autoRenew,
+        includesPtSession: values.includesPtSession,
       };
 
       if (values.endDate) payload.endDate = values.endDate;
@@ -269,6 +279,19 @@ export function CreateSubscriptionModal({
                 {selectedPlan.currency} {selectedPlan.monthlyPrice}/month.
               </p>
             ) : null}
+
+            <label className="mt-4 flex min-h-[44px] items-center gap-3 text-sm text-afc-light-grey">
+              <input
+                type="checkbox"
+                checked={values.includesPtSession}
+                onChange={(event) => updateField("includesPtSession", event.target.checked)}
+                disabled={loading || !ptOffer}
+                className="h-4 w-4 rounded border-afc-border-grey bg-afc-black/50 text-afc-gold focus:ring-afc-gold/25"
+              />
+              {ptOffer
+                ? `Add ${ptOffer.name} (${ptOffer.currency} ${ptOffer.price})`
+                : "Save a PT integrated session price before adding it here"}
+            </label>
 
             <label className="mt-4 flex min-h-[44px] items-center gap-3 text-sm text-afc-light-grey">
               <input

@@ -27,6 +27,7 @@ export const createSubscriptionSchema = z.object({
   nextBillingDate: dateStringSchema.optional(),
   status: z.nativeEnum(SubscriptionStatus).default(SubscriptionStatus.ACTIVE),
   autoRenew: z.boolean().default(true),
+  includesPtSession: z.boolean().default(false),
 });
 
 export const updateSubscriptionSchema = z

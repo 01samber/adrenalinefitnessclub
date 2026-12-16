@@ -276,6 +276,7 @@ model Subscription {
   nextBillingDate DateTime           @db.Date
   status          SubscriptionStatus @default(ACTIVE)
   autoRenew       Boolean            @default(true)
+  includesPtSession Boolean          @default(false)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
@@ -287,6 +288,19 @@ model Subscription {
   @@index([status])
   @@index([clientId])
   @@map("subscriptions")
+}
+
+/// One club price for a PT integrated session. Anwar chooses it on a membership.
+model PtSessionPrice {
+  id        String   @id @default(cuid())
+  name      String   @default("PT integrated session")
+  price     Decimal  @db.Decimal(10, 2)
+  currency  String   @default("USD")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("pt_session_prices")
 }
 
 // ─── Payments ──────────────────────────────────────────────────────────────────

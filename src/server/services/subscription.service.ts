@@ -192,6 +192,7 @@ async function computeSubscriptionSummary(
     prisma.subscription.findMany({
       where: activeWhere,
       select: {
+        includesPtSession: true,
         plan: {
           select: {
             monthlyPrice: true,
@@ -237,11 +238,21 @@ async function computeSubscriptionSummary(
     }),
   ]);
 
+  const ptOffer = await prisma.ptSessionPrice.findFirst({
+    where: { isActive: true },
+    orderBy: { updatedAt: "desc" },
+  });
+  const ptAmount = ptOffer ? Number(ptOffer.price) : 0;
+
   let activeMonthlyValue = 0;
   const currencies = new Set<string>();
 
   for (const subscription of activeSubsWithPlan) {
     activeMonthlyValue += Number(subscription.plan.monthlyPrice);
+    if (subscription.includesPtSession) {
+      activeMonthlyValue += ptAmount;
+      if (ptOffer) currencies.add(ptOffer.currency);
+    }
     currencies.add(subscription.plan.currency);
   }
 
@@ -329,6 +340,16 @@ export async function createSubscription(
     throw new NotFoundError("Plan not found");
   }
 
+  if (input.includesPtSession) {
+    const ptOffer = await prisma.ptSessionPrice.findFirst({
+      where: { isActive: true },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (!ptOffer) {
+      throw new NotFoundError("Set the PT integrated session price before adding it to a membership");
+    }
+  }
+
   const startDate = toDateOnly(input.startDate);
   const nextBillingDate = input.nextBillingDate
     ? toDateOnly(input.nextBillingDate)
@@ -343,6 +364,7 @@ export async function createSubscription(
       nextBillingDate,
       status: input.status,
       autoRenew: input.autoRenew,
+      includesPtSession: input.includesPtSession,
     },
     include: { plan: true },
   });

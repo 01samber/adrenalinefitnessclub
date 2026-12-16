@@ -67,6 +67,12 @@ export function CreatePaymentModal({
   );
   const [subscriptions, setSubscriptions] = useState<OwnerSubscriptionListItem[]>([]);
   const [subscriptionsLoading, setSubscriptionsLoading] = useState(false);
+  const [clientDiscount, setClientDiscount] = useState<{
+    discountType: "PERCENT" | "FIXED";
+    value: string;
+    isActive: boolean;
+  } | null>(null);
+  const [ptOffer, setPtOffer] = useState<{ price: string; currency: string; name: string } | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -99,11 +105,19 @@ export function CreatePaymentModal({
     async function fetchSubscriptions() {
       setSubscriptionsLoading(true);
       try {
-        const result = await apiGet<OwnerSubscriptionsResponse>(
-          `/api/owner/subscriptions?clientId=${values.clientId}&limit=20`,
-        );
+        const [result, discountResult, ptResult] = await Promise.all([
+          apiGet<OwnerSubscriptionsResponse>(
+            `/api/owner/subscriptions?clientId=${values.clientId}&limit=20`,
+          ),
+          apiGet<{ discount: { discountType: "PERCENT" | "FIXED"; value: string; isActive: boolean } | null }>(
+            `/api/owner/clients/${values.clientId}/discount`,
+          ),
+          apiGet<{ offer: { price: string; currency: string; name: string } | null }>("/api/owner/pt-session"),
+        ]);
         if (!cancelled) {
           setSubscriptions(result.items);
+          setClientDiscount(discountResult.discount);
+          setPtOffer(ptResult.offer);
         }
       } catch {
         if (!cancelled) {
@@ -164,7 +178,17 @@ export function CreatePaymentModal({
       if (key === "subscriptionId" && value) {
         const subscription = subscriptions.find((item) => item.id === value);
         if (subscription?.plan) {
-          next.amount = subscription.plan.monthlyPrice;
+          const list = Number(subscription.plan.monthlyPrice);
+          let discountAmount = 0;
+          if (clientDiscount?.isActive) {
+            const discountValue = Number(clientDiscount.value);
+            discountAmount =
+              clientDiscount.discountType === "PERCENT" ? (list * discountValue) / 100 : discountValue;
+          }
+          discountAmount = Math.min(list, Math.max(0, discountAmount));
+          const ptAmount =
+            subscription.includesPtSession && ptOffer ? Number(ptOffer.price) : 0;
+          next.amount = (list - discountAmount + ptAmount).toFixed(2);
           next.currency = subscription.plan.currency;
         }
       }
@@ -302,7 +326,7 @@ export function CreatePaymentModal({
               placeholder={subscriptionsLoading ? "Loading subscriptions…" : "Optional"}
               disabled={loading || !values.clientId || subscriptionsLoading}
               usePlaceholderOption={false}
-              hint="Optional — links payment to a membership plan"
+              hint="Choosing a membership fills the amount from its price, this athlete’s discount, and a PT session when the membership includes one."
             />
             <Input
               label="Amount"

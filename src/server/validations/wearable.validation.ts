@@ -25,16 +25,25 @@ export const watchReadingSchema = z
     { message: "Enter at least one watch reading" },
   );
 
-export const manualProgressSchema = z.object({
-  clientId: idSchema,
-  measuredAt: z.string().datetime().optional(),
+const okokFields = {
   weightKg: z.coerce.number().positive().max(500).optional(),
   heightCmSnapshot: z.coerce.number().positive().max(300).optional(),
   bodyFatPercentage: z.coerce.number().min(0).max(100).optional(),
+  musclePercentage: z.coerce.number().min(0).max(100).optional(),
+  waterPercentage: z.coerce.number().min(0).max(100).optional(),
+  visceralFatKg: z.coerce.number().min(0).max(100).optional(),
+  basalMetabolicRate: z.coerce.number().int().positive().max(10000).optional(),
+};
+
+export const okokReadingSchema = z.object({
+  ...okokFields,
+  weightKg: z.coerce.number().positive().max(500),
+});
+
+export const manualProgressSchema = z.object({
+  clientId: idSchema,
+  measuredAt: z.string().datetime().optional(),
+  ...okokFields,
   notes: z.string().trim().max(2000).optional(),
   coachAssessment: z.string().trim().max(2000).optional(),
-  steps: z.coerce.number().int().min(0).max(200000).optional(),
-  heartRateBpm: z.coerce.number().int().min(20).max(250).optional(),
-  calories: z.coerce.number().min(0).max(20000).optional(),
-  sleepHours: z.coerce.number().min(0).max(24).optional(),
 });

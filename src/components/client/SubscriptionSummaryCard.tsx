@@ -60,23 +60,29 @@ export function SubscriptionSummaryCard({
             )}
           />
           {membershipQuote?.discount ? (
-            <>
-              <DataRow
-                label="Your discount"
-                value={
-                  membershipQuote.discount.type === "PERCENT"
-                    ? `${Number(membershipQuote.discount.value)}%`
-                    : formatClientCurrency(
-                        membershipQuote.discount.amount,
-                        membershipQuote.currency,
-                      )
-                }
-              />
-              <DataRow
-                label="Your price"
-                value={formatClientCurrency(membershipQuote.price, membershipQuote.currency)}
-              />
-            </>
+            <DataRow
+              label="Your discount"
+              value={
+                membershipQuote.discount.type === "PERCENT"
+                  ? `${Number(membershipQuote.discount.value)}%`
+                  : formatClientCurrency(
+                      membershipQuote.discount.amount,
+                      membershipQuote.currency,
+                    )
+              }
+            />
+          ) : null}
+          {membershipQuote?.ptPrice ? (
+            <DataRow
+              label={membershipQuote.ptName ?? "PT integrated session"}
+              value={formatClientCurrency(membershipQuote.ptPrice, membershipQuote.currency)}
+            />
+          ) : null}
+          {membershipQuote?.discount || membershipQuote?.ptPrice ? (
+            <DataRow
+              label="Your price"
+              value={formatClientCurrency(membershipQuote.price, membershipQuote.currency)}
+            />
           ) : null}
           <DataRow label="Start date" value={formatClientDate(subscription.startDate)} />
           <DataRow label="End date" value={formatClientDate(subscription.endDate)} />

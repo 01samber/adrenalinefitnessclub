@@ -68,11 +68,11 @@ function OwnerProgressContent() {
   const [reloadKey, setReloadKey] = useState(0);
   const [weightKg, setWeightKg] = useState("");
   const [bodyFat, setBodyFat] = useState("");
+  const [muscle, setMuscle] = useState("");
+  const [water, setWater] = useState("");
+  const [visceral, setVisceral] = useState("");
+  const [bmr, setBmr] = useState("");
   const [assessment, setAssessment] = useState("");
-  const [steps, setSteps] = useState("");
-  const [heartRate, setHeartRate] = useState("");
-  const [calories, setCalories] = useState("");
-  const [sleepHours, setSleepHours] = useState("");
   const [discountType, setDiscountType] = useState<"PERCENT" | "FIXED">("PERCENT");
   const [discountValue, setDiscountValue] = useState("");
   const [discountNote, setDiscountNote] = useState("");
@@ -121,20 +121,20 @@ function OwnerProgressContent() {
         clientId,
         ...(weightKg ? { weightKg: Number(weightKg) } : {}),
         ...(bodyFat ? { bodyFatPercentage: Number(bodyFat) } : {}),
+        ...(muscle ? { musclePercentage: Number(muscle) } : {}),
+        ...(water ? { waterPercentage: Number(water) } : {}),
+        ...(visceral ? { visceralFatKg: Number(visceral) } : {}),
+        ...(bmr ? { basalMetabolicRate: Number(bmr) } : {}),
         ...(assessment.trim() ? { coachAssessment: assessment.trim() } : {}),
-        ...(steps ? { steps: Number(steps) } : {}),
-        ...(heartRate ? { heartRateBpm: Number(heartRate) } : {}),
-        ...(calories ? { calories: Number(calories) } : {}),
-        ...(sleepHours ? { sleepHours: Number(sleepHours) } : {}),
       });
       setWeightKg("");
       setBodyFat("");
+      setMuscle("");
+      setWater("");
+      setVisceral("");
+      setBmr("");
       setAssessment("");
-      setSteps("");
-      setHeartRate("");
-      setCalories("");
-      setSleepHours("");
-      setNotice("Progress saved. This athlete can see it on their Progress page.");
+      setNotice("OKOK reading saved. This athlete can see it on their Progress page.");
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Could not save progress.");
@@ -184,7 +184,7 @@ function OwnerProgressContent() {
   return (
     <AppShell
       title="Progress"
-      subtitle="Manual records and watch totals"
+      subtitle="OKOK readings"
       sidebarItems={ownerSidebarItems}
       brandSubtitle="Coach Mode"
     >
@@ -194,8 +194,8 @@ function OwnerProgressContent() {
         <div className="afc-page-stack space-y-6">
           <HeroBand
             kicker="Athletes"
-            headline="Enter progress for anyone without a watch. Watch totals land on the same record."
-            detail="An athlete connects an Apple Watch or Samsung Watch once on their phone. After that, the daily totals arrive here on their own. You can still enter a record by hand."
+            headline="Save an OKOK reading for an athlete, or review the one they entered."
+            detail="OKOK International does not send a feed to the club. Weight, body fat, muscle, water, visceral fat, and BMR are copied from the OKOK screen."
           />
           <AppleWatchProcedure procedure={progress?.appleWatchProcedure ?? null} />
           <label className="flex max-w-md flex-col gap-2 text-sm font-medium text-afc-light-grey">
@@ -219,14 +219,14 @@ function OwnerProgressContent() {
           {notice ? <p className="text-sm text-afc-green">{notice}</p> : null}
           {progress ? (
             <div className="grid gap-5 lg:grid-cols-2">
-              <Card title="Manual progress" subtitle={progress.athlete.fullName}>
+              <Card title="OKOK reading" subtitle={progress.athlete.fullName}>
                 <form className="grid gap-3 sm:grid-cols-2" onSubmit={saveProgress}>
                   <Input label="Weight (kg)" type="number" step="0.1" value={weightKg} onChange={(event) => setWeightKg(event.target.value)} />
                   <Input label="Body fat %" type="number" step="0.1" value={bodyFat} onChange={(event) => setBodyFat(event.target.value)} />
-                  <Input label="Steps" type="number" value={steps} onChange={(event) => setSteps(event.target.value)} />
-                  <Input label="Heart rate" type="number" value={heartRate} onChange={(event) => setHeartRate(event.target.value)} />
-                  <Input label="Calories" type="number" value={calories} onChange={(event) => setCalories(event.target.value)} />
-                  <Input label="Sleep hours" type="number" step="0.1" value={sleepHours} onChange={(event) => setSleepHours(event.target.value)} />
+                  <Input label="Muscle %" type="number" step="0.1" value={muscle} onChange={(event) => setMuscle(event.target.value)} />
+                  <Input label="Water %" type="number" step="0.1" value={water} onChange={(event) => setWater(event.target.value)} />
+                  <Input label="Visceral fat" type="number" step="0.1" value={visceral} onChange={(event) => setVisceral(event.target.value)} />
+                  <Input label="BMR" type="number" step="1" value={bmr} onChange={(event) => setBmr(event.target.value)} />
                   <div className="sm:col-span-2">
                     <Input label="Coach note" value={assessment} onChange={(event) => setAssessment(event.target.value)} />
                   </div>
@@ -280,19 +280,18 @@ function OwnerProgressContent() {
                   <p className="text-sm text-afc-soft-grey">No measurements yet.</p>
                 )}
               </Card>
-              <Card title="Watch and daily totals" subtitle="Linked devices and saved readings">
-                <ul className="mb-4 space-y-2 text-sm">
-                  {progress.wearables.connections.length ? progress.wearables.connections.map((item) => (
-                    <li key={item.id} className="text-afc-white">{item.label} · {item.status}{item.deviceLabel ? ` · ${item.deviceLabel}` : ""}</li>
-                  )) : <li className="text-afc-soft-grey">No watch linked. Daily totals entered here are stored as a manual record.</li>}
-                </ul>
-                <ul className="space-y-2 text-sm">
-                  {progress.wearables.metrics.slice(0, 8).map((item) => (
-                    <li key={item.id} className="text-afc-light-grey">
-                      {item.metricType.replaceAll("_", " ")} {item.value} {item.unit} · {item.source} · {formatWhen(item.recordedAt)}
-                    </li>
-                  ))}
-                </ul>
+              <Card title="Membership price" subtitle="What this athlete pays">
+                {progress.membership ? (
+                  <div className="space-y-2 text-sm text-afc-light-grey">
+                    <p>List price {progress.membership.currency} {progress.membership.listPrice}</p>
+                    {progress.membership.ptPrice ? (
+                      <p>{progress.membership.ptName ?? "PT integrated session"} {progress.membership.currency} {progress.membership.ptPrice}</p>
+                    ) : null}
+                    <p className="text-afc-white">Due {progress.membership.currency} {progress.membership.price}</p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-afc-soft-grey">No active membership.</p>
+                )}
               </Card>
             </div>
           ) : loading ? (

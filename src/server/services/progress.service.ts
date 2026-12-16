@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { createMeasurement } from "@/server/services/measurement.service";
 import { membershipQuoteForClient, getClientDiscount } from "@/server/services/pricing.service";
 import { getAppleWatchProcedure } from "@/server/services/procedure.service";
-import { listClientWearables, recordWatchReading } from "@/server/services/wearable.service";
+import { listClientWearables } from "@/server/services/wearable.service";
 
 export async function listProgressAthletes() {
   const clients = await prisma.user.findMany({
@@ -65,12 +65,12 @@ export async function recordManualProgress(
     weightKg?: number;
     heightCmSnapshot?: number;
     bodyFatPercentage?: number;
+    musclePercentage?: number;
+    waterPercentage?: number;
+    visceralFatKg?: number;
+    basalMetabolicRate?: number;
     notes?: string;
     coachAssessment?: string;
-    steps?: number;
-    heartRateBpm?: number;
-    calories?: number;
-    sleepHours?: number;
   },
   actorUserId: string,
 ) {
@@ -83,59 +83,34 @@ export async function recordManualProgress(
     throw new NotFoundError("Client not found");
   }
 
-  const hasBody = input.weightKg != null;
-  const hasWatch =
-    input.steps != null ||
-    input.heartRateBpm != null ||
-    input.calories != null ||
-    input.sleepHours != null;
-
-  if ((input.notes?.trim() || input.coachAssessment?.trim()) && !hasBody) {
-    throw new ValidationError("Weight is required to save a progress note");
+  if (input.weightKg == null) {
+    throw new ValidationError("Weight from the OKOK reading is required");
   }
 
-  if (!hasBody && !hasWatch) {
-    throw new ValidationError("Enter a body measurement or a daily total");
+  const height =
+    input.heightCmSnapshot ??
+    (client.clientProfile?.heightCm ? Number(client.clientProfile.heightCm) : null);
+
+  if (!height) {
+    throw new ValidationError("Height is required the first time weight is recorded");
   }
 
-  let measurement = null;
+  const measurement = await createMeasurement(
+    {
+      clientId,
+      measuredAt: input.measuredAt ?? new Date().toISOString(),
+      weightKg: input.weightKg,
+      heightCmSnapshot: height,
+      bodyFatPercentage: input.bodyFatPercentage ?? null,
+      musclePercentage: input.musclePercentage ?? null,
+      waterPercentage: input.waterPercentage ?? null,
+      visceralFatKg: input.visceralFatKg ?? null,
+      basalMetabolicRate: input.basalMetabolicRate ?? null,
+      notes: input.notes ?? null,
+      coachAssessment: input.coachAssessment ?? null,
+    },
+    actorUserId,
+  );
 
-  if (hasBody) {
-    const height =
-      input.heightCmSnapshot ??
-      (client.clientProfile?.heightCm ? Number(client.clientProfile.heightCm) : null);
-
-    if (!height) {
-      throw new ValidationError("Height is required the first time weight is recorded");
-    }
-
-    measurement = await createMeasurement(
-      {
-        clientId,
-        measuredAt: input.measuredAt ?? new Date().toISOString(),
-        weightKg: input.weightKg!,
-        heightCmSnapshot: height,
-        bodyFatPercentage: input.bodyFatPercentage ?? null,
-        notes: input.notes ?? null,
-        coachAssessment: input.coachAssessment ?? null,
-      },
-      actorUserId,
-    );
-  }
-
-  const readings = hasWatch
-    ? await recordWatchReading(
-        clientId,
-        {
-          recordedAt: input.measuredAt,
-          steps: input.steps,
-          heartRateBpm: input.heartRateBpm,
-          calories: input.calories,
-          sleepHours: input.sleepHours,
-        },
-        actorUserId,
-      )
-    : null;
-
-  return { measurement, readings };
+  return { measurement };
 }

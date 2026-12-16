@@ -33,6 +33,7 @@ export type OwnerSubscriptionListItem = {
   nextBillingDate: string;
   status: Subscription["status"];
   autoRenew: boolean;
+  includesPtSession: boolean;
   createdAt: string;
   updatedAt: string;
   client: SafeSubscriptionListClient | null;
@@ -113,6 +114,7 @@ export function toSafeSubscriptionListItem(
     nextBillingDate: subscription.nextBillingDate.toISOString(),
     status: subscription.status,
     autoRenew: subscription.autoRenew,
+    includesPtSession: subscription.includesPtSession,
     createdAt: subscription.createdAt.toISOString(),
     updatedAt: subscription.updatedAt.toISOString(),
     client: subscription.client

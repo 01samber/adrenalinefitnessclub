@@ -103,6 +103,7 @@ export interface ClientSubscription {
   nextBillingDate: string;
   status: string;
   autoRenew: boolean;
+  includesPtSession: boolean;
   createdAt: string;
   updatedAt: string;
   plan: MembershipPlan;
@@ -145,6 +146,7 @@ export interface OwnerSubscriptionListItem {
   nextBillingDate: string;
   status: string;
   autoRenew: boolean;
+  includesPtSession: boolean;
   createdAt: string;
   updatedAt: string;
   client: OwnerSubscriptionClientSummary | null;
@@ -442,6 +444,9 @@ export interface MembershipQuote {
     amount: string;
     note: string | null;
   } | null;
+  includesPtSession: boolean;
+  ptName: string | null;
+  ptPrice: string | null;
   price: string;
 }
 
