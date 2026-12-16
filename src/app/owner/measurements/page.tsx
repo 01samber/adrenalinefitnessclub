@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
+import { AppleWatchProcedure } from "@/components/progress/AppleWatchProcedure";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -45,6 +46,11 @@ interface ProgressPayload {
   };
   membership: MembershipQuote | null;
   discount: { discountType: "PERCENT" | "FIXED"; value: string; note: string | null } | null;
+  appleWatchProcedure: {
+    title: string;
+    summary: string;
+    steps: { position: number; title: string; instruction: string }[];
+  } | null;
 }
 
 function formatWhen(value: string) {
@@ -189,8 +195,9 @@ function OwnerProgressContent() {
           <HeroBand
             kicker="Athletes"
             headline="Enter progress for anyone without a watch. Watch totals land on the same record."
-            detail="Apple Watch and Samsung Galaxy Watch do not have a website login. The athlete adds the watch on their Progress page, and the daily totals are stored here."
+            detail="An athlete connects an Apple Watch or Samsung Watch once on their phone. After that, the daily totals arrive here on their own. You can still enter a record by hand."
           />
+          <AppleWatchProcedure procedure={progress?.appleWatchProcedure ?? null} />
           <label className="flex max-w-md flex-col gap-2 text-sm font-medium text-afc-light-grey">
             Athlete
             <select

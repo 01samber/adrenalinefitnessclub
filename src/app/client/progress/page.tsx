@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
+import { AppleWatchProcedure } from "@/components/progress/AppleWatchProcedure";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -27,6 +28,11 @@ interface ProgressPayload {
     metrics: { id: string; metricType: string; value: string; unit: string; recordedAt: string; source: string }[];
   };
   membership: MembershipQuote | null;
+  appleWatchProcedure: {
+    title: string;
+    summary: string;
+    steps: { position: number; title: string; instruction: string }[];
+  } | null;
 }
 
 function formatWhen(value: string) {
@@ -44,6 +50,7 @@ function ClientProgressContent() {
   const [heartRate, setHeartRate] = useState("");
   const [calories, setCalories] = useState("");
   const [sleepHours, setSleepHours] = useState("");
+  const [connectUrl, setConnectUrl] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -64,6 +71,20 @@ function ClientProgressContent() {
     };
   }, [reloadKey]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("watch") === "connected") {
+      setNotice("The watch is connected. New totals arrive on their own.");
+    }
+    if (params.get("watch") === "failed") {
+      setError(
+        params.get("reason") === "outside_of_mobile"
+          ? "Open the connect link on the phone that has the watch."
+          : "The watch did not connect. Open the link on the phone and allow health access.",
+      );
+    }
+  }, []);
+
   const connected = data?.wearables.connections.find((item) => item.status === "CONNECTED");
 
   async function addWatch(provider: "APPLE_HEALTH" | "HEALTH_CONNECT", label: string) {
@@ -71,9 +92,14 @@ function ClientProgressContent() {
     setError("");
     setNotice("");
     try {
-      await apiPost("/api/client/wearables", { provider, deviceLabel: label });
-      setNotice(`${label} is linked. Save today’s totals from the watch, or wait for a sync if one is configured.`);
-      setReloadKey((key) => key + 1);
+      const result = await apiPost<{ url: string }>("/api/client/wearables", { provider, deviceLabel: label });
+      const onPhone = /iPhone|iPad|Android/i.test(navigator.userAgent);
+      if (onPhone) {
+        window.location.assign(result.url);
+        return;
+      }
+      setConnectUrl(result.url);
+      setNotice("Open this link on the phone that has the watch. It expires in 3 minutes. After health access is allowed, totals sync on their own.");
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Could not add the watch.");
     } finally {
@@ -134,8 +160,9 @@ function ClientProgressContent() {
           <HeroBand
             kicker="Your record"
             headline="Add an Apple Watch or a Samsung Galaxy Watch, or follow the progress your coach enters."
-            detail="Apple Health and Samsung Health stay on the phone. Linking the watch stores its daily totals on your profile."
+            detail="Connect the watch once on the phone. After that, steps, heart rate, calories, and sleep arrive automatically."
           />
+          <AppleWatchProcedure procedure={data?.appleWatchProcedure ?? null} />
           {error ? <p className="text-sm text-afc-red">{error}</p> : null}
           {notice ? <p className="text-sm text-afc-green">{notice}</p> : null}
           {data?.membership ? (
@@ -169,7 +196,7 @@ function ClientProgressContent() {
                           </Button>
                         ) : (
                           <Button size="sm" disabled={saving || loading} onClick={() => void addWatch(choice.provider, choice.label)}>
-                            Add {choice.label}
+                            Connect {choice.label}
                           </Button>
                         )}
                       </div>
@@ -178,7 +205,10 @@ function ClientProgressContent() {
                 })}
               </div>
             </Card>
-            <Card title="Today from the watch" subtitle={connected ? connected.label : "Add a watch first"}>
+            <Card title="Automatic sync" subtitle={connected ? `${connected.label} is sending totals` : "Connect the watch on the phone"}>
+              {connectUrl ? (
+                <p className="mb-4 break-all text-sm text-afc-gold">{connectUrl}</p>
+              ) : null}
               {connected ? (
                 <form className="grid gap-3 sm:grid-cols-2" onSubmit={saveReading}>
                   <Input label="Steps" type="number" value={steps} onChange={(event) => setSteps(event.target.value)} />
@@ -186,7 +216,7 @@ function ClientProgressContent() {
                   <Input label="Calories" type="number" value={calories} onChange={(event) => setCalories(event.target.value)} />
                   <Input label="Sleep hours" type="number" step="0.1" value={sleepHours} onChange={(event) => setSleepHours(event.target.value)} />
                   <div className="sm:col-span-2">
-                    <Button type="submit" loading={saving}>Save today’s totals</Button>
+                    <Button type="submit" variant="secondary" loading={saving}>Enter a total by hand</Button>
                   </div>
                 </form>
               ) : (

@@ -436,6 +436,31 @@ model ClientDiscount {
   @@map("client_discounts")
 }
 
+/// Athlete-facing procedure stored in the database and shown in the app.
+model AthleteProcedure {
+  id        String                 @id @default(cuid())
+  slug      String                 @unique
+  title     String
+  summary   String
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+  steps     AthleteProcedureStep[]
+
+  @@map("athlete_procedures")
+}
+
+model AthleteProcedureStep {
+  id          String           @id @default(cuid())
+  procedureId String
+  position    Int
+  title       String
+  instruction String
+  procedure   AthleteProcedure @relation(fields: [procedureId], references: [id], onDelete: Cascade)
+
+  @@unique([procedureId, position])
+  @@map("athlete_procedure_steps")
+}
+
 model WearableConnection {
   id             String                   @id @default(cuid())
   clientId       String

@@ -13,13 +13,13 @@ export const WATCH_CHOICES = [
     provider: WearableProvider.APPLE_HEALTH,
     label: "Apple Watch",
     detail:
-      "Apple Health stays on the iPhone. Adding the watch links it to this profile so steps, heart rate, calories, and sleep can be saved here.",
+      "Opens Terra Grip on the iPhone. After Apple Health is allowed once, steps, heart rate, calories, and sleep sync on their own.",
   },
   {
     provider: WearableProvider.HEALTH_CONNECT,
     label: "Samsung Galaxy Watch",
     detail:
-      "Samsung Health stays on the phone. Adding the watch links it to this profile so the same daily totals can be saved here.",
+      "Opens Terra Grip on the Android phone. After Samsung Health is allowed once, the same daily totals sync on their own.",
   },
 ] as const;
 
@@ -103,6 +103,7 @@ export async function connectWatch(
   clientId: string,
   provider: WearableProvider,
   deviceLabel?: string,
+  externalUserId?: string,
 ) {
   if (!WATCH_PROVIDERS.has(provider)) {
     throw new ValidationError("Choose an Apple Watch or a Samsung Galaxy Watch");
@@ -120,6 +121,7 @@ export async function connectWatch(
         data: {
           status: WearableConnectionStatus.CONNECTED,
           deviceLabel: deviceLabel?.trim() || existing.deviceLabel,
+          externalUserId: externalUserId || existing.externalUserId,
           connectedAt: existing.connectedAt ?? new Date(),
           disconnectedAt: null,
         },
@@ -129,6 +131,7 @@ export async function connectWatch(
           clientId,
           provider,
           deviceLabel: deviceLabel?.trim() || null,
+          externalUserId: externalUserId || null,
           status: WearableConnectionStatus.CONNECTED,
           connectedAt: new Date(),
         },
@@ -164,6 +167,7 @@ export interface WatchReadingInput {
   calories?: number;
   sleepHours?: number;
   source?: WearableProvider;
+  replaceDay?: boolean;
 }
 
 export async function recordWatchReading(
@@ -211,6 +215,22 @@ export async function recordWatchReading(
     const created = [];
 
     for (const reading of readings) {
+      if (input.replaceDay) {
+        const dayStart = new Date(
+          Date.UTC(recordedAt.getUTCFullYear(), recordedAt.getUTCMonth(), recordedAt.getUTCDate()),
+        );
+        const dayEnd = new Date(dayStart);
+        dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+        await tx.wearableMetric.deleteMany({
+          where: {
+            clientId,
+            source,
+            metricType: reading.metricType,
+            recordedAt: { gte: dayStart, lt: dayEnd },
+          },
+        });
+      }
+
       created.push(
         await tx.wearableMetric.create({
           data: {
@@ -264,11 +284,17 @@ export async function ingestTerraDaily(input: {
   heartRateBpm?: number;
   calories?: number;
   sleepHours?: number;
+  terraUserId?: string;
 }) {
   const provider = providerFromTerraName(input.providerName);
 
   if (provider !== WearableProvider.MANUAL) {
-    await connectWatch(input.clientId, provider, provider === WearableProvider.APPLE_HEALTH ? "Apple Watch" : "Samsung Galaxy Watch");
+    await connectWatch(
+      input.clientId,
+      provider,
+      provider === WearableProvider.APPLE_HEALTH ? "Apple Watch" : "Samsung Galaxy Watch",
+      input.terraUserId,
+    );
   }
 
   return recordWatchReading(
@@ -280,7 +306,20 @@ export async function ingestTerraDaily(input: {
       calories: input.calories,
       sleepHours: input.sleepHours,
       source: provider === WearableProvider.MANUAL ? WearableProvider.MANUAL : provider,
+      replaceDay: true,
     },
     input.clientId,
   );
+}
+
+export async function disconnectTerraUser(terraUserId: string) {
+  const connection = await prisma.wearableConnection.findFirst({
+    where: { externalUserId: terraUserId },
+  });
+
+  if (!connection) {
+    return null;
+  }
+
+  return disconnectWatch(connection.clientId, connection.id);
 }

@@ -3,6 +3,7 @@ import { NotFoundError, ValidationError } from "@/lib/api-errors";
 import prisma from "@/lib/prisma";
 import { createMeasurement } from "@/server/services/measurement.service";
 import { membershipQuoteForClient, getClientDiscount } from "@/server/services/pricing.service";
+import { getAppleWatchProcedure } from "@/server/services/procedure.service";
 import { listClientWearables, recordWatchReading } from "@/server/services/wearable.service";
 
 export async function listProgressAthletes() {
@@ -30,7 +31,7 @@ export async function getAthleteProgress(clientId: string) {
     throw new NotFoundError("Client not found");
   }
 
-  const [measurements, wearables, membership, discount] = await Promise.all([
+  const [measurements, wearables, membership, discount, appleWatchProcedure] = await Promise.all([
     prisma.bodyMeasurement.findMany({
       where: { clientId },
       orderBy: { measuredAt: "desc" },
@@ -39,6 +40,7 @@ export async function getAthleteProgress(clientId: string) {
     listClientWearables(clientId),
     membershipQuoteForClient(clientId),
     getClientDiscount(clientId),
+    getAppleWatchProcedure(),
   ]);
 
   return {
@@ -52,6 +54,7 @@ export async function getAthleteProgress(clientId: string) {
     wearables,
     membership,
     discount: discount.discount,
+    appleWatchProcedure,
   };
 }
 
