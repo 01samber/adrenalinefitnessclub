@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { HeroBand } from "@/components/ui/HeroBand";
 import { Input } from "@/components/ui/Input";
-import { ApiClientError, apiDelete, apiGet, apiPost, apiPut } from "@/lib/api-client";
+import { ApiClientError, apiDelete, apiGet, apiPost, apiPostForm, apiPut } from "@/lib/api-client";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import type { MembershipQuote } from "@/types/api";
 
@@ -69,10 +69,16 @@ function OwnerProgressContent() {
   const [weightKg, setWeightKg] = useState("");
   const [bodyFat, setBodyFat] = useState("");
   const [muscle, setMuscle] = useState("");
+  const [skeletalMuscle, setSkeletalMuscle] = useState("");
   const [water, setWater] = useState("");
+  const [bone, setBone] = useState("");
   const [visceral, setVisceral] = useState("");
+  const [protein, setProtein] = useState("");
+  const [subcutaneous, setSubcutaneous] = useState("");
   const [bmr, setBmr] = useState("");
+  const [bodyAge, setBodyAge] = useState("");
   const [assessment, setAssessment] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [discountType, setDiscountType] = useState<"PERCENT" | "FIXED">("PERCENT");
   const [discountValue, setDiscountValue] = useState("");
   const [discountNote, setDiscountNote] = useState("");
@@ -110,6 +116,53 @@ function OwnerProgressContent() {
     };
   }, [clientId, reloadKey]);
 
+  function fillFromScan(reading: {
+    weightKg: number | null;
+    bodyFatPercentage: number | null;
+    musclePercentage: number | null;
+    skeletalMusclePercentage: number | null;
+    waterPercentage: number | null;
+    boneMassKg: number | null;
+    visceralFatKg: number | null;
+    proteinPercentage: number | null;
+    subcutaneousFatPercentage: number | null;
+    basalMetabolicRate: number | null;
+    metabolicAge: number | null;
+  }) {
+    const text = (value: number | null) => (value == null ? "" : String(value));
+    setWeightKg(text(reading.weightKg));
+    setBodyFat(text(reading.bodyFatPercentage));
+    setMuscle(text(reading.musclePercentage));
+    setSkeletalMuscle(text(reading.skeletalMusclePercentage));
+    setWater(text(reading.waterPercentage));
+    setBone(text(reading.boneMassKg));
+    setVisceral(text(reading.visceralFatKg));
+    setProtein(text(reading.proteinPercentage));
+    setSubcutaneous(text(reading.subcutaneousFatPercentage));
+    setBmr(text(reading.basalMetabolicRate));
+    setBodyAge(text(reading.metabolicAge));
+  }
+
+  async function importScreenshot(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setScanning(true);
+    setError("");
+    setNotice("");
+    try {
+      const body = new FormData();
+      body.set("image", file);
+      const reading = await apiPostForm<Parameters<typeof fillFromScan>[0]>("/api/owner/progress/scan", body);
+      fillFromScan(reading);
+      setNotice("OKOK screenshot read. Check the labels, then save the reading.");
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not read the screenshot.");
+    } finally {
+      setScanning(false);
+    }
+  }
+
   async function saveProgress(event: React.FormEvent) {
     event.preventDefault();
     if (!clientId) return;
@@ -123,16 +176,26 @@ function OwnerProgressContent() {
         ...(bodyFat ? { bodyFatPercentage: Number(bodyFat) } : {}),
         ...(muscle ? { musclePercentage: Number(muscle) } : {}),
         ...(water ? { waterPercentage: Number(water) } : {}),
+        ...(skeletalMuscle ? { skeletalMusclePercentage: Number(skeletalMuscle) } : {}),
+        ...(bone ? { boneMassKg: Number(bone) } : {}),
         ...(visceral ? { visceralFatKg: Number(visceral) } : {}),
+        ...(protein ? { proteinPercentage: Number(protein) } : {}),
+        ...(subcutaneous ? { subcutaneousFatPercentage: Number(subcutaneous) } : {}),
         ...(bmr ? { basalMetabolicRate: Number(bmr) } : {}),
+        ...(bodyAge ? { metabolicAge: Number(bodyAge) } : {}),
         ...(assessment.trim() ? { coachAssessment: assessment.trim() } : {}),
       });
       setWeightKg("");
       setBodyFat("");
       setMuscle("");
       setWater("");
+      setSkeletalMuscle("");
+      setBone("");
       setVisceral("");
+      setProtein("");
+      setSubcutaneous("");
       setBmr("");
+      setBodyAge("");
       setAssessment("");
       setNotice("OKOK reading saved. This athlete can see it on their Progress page.");
       setReloadKey((key) => key + 1);
@@ -194,8 +257,8 @@ function OwnerProgressContent() {
         <div className="afc-page-stack space-y-6">
           <HeroBand
             kicker="Athletes"
-            headline="Save an OKOK reading for an athlete, or review the one they entered."
-            detail="OKOK International does not send a feed to the club. Weight, body fat, muscle, water, visceral fat, and BMR are copied from the OKOK screen."
+            headline="Import an OKOK screenshot. The scale numbers fill the labels."
+            detail="Only you can import. Athletes can view the saved reading. The labels match the OKOK International screen: weight, body fat, muscle, skeletal muscle, water, bone, visceral fat, protein, subcutaneous fat, BMR, and body age."
           />
           <AppleWatchProcedure procedure={progress?.appleWatchProcedure ?? null} />
           <label className="flex max-w-md flex-col gap-2 text-sm font-medium text-afc-light-grey">
@@ -221,12 +284,27 @@ function OwnerProgressContent() {
             <div className="grid gap-5 lg:grid-cols-2">
               <Card title="OKOK reading" subtitle={progress.athlete.fullName}>
                 <form className="grid gap-3 sm:grid-cols-2" onSubmit={saveProgress}>
+                  <label className="sm:col-span-2 text-sm font-medium text-afc-light-grey">
+                    Import OKOK screenshot
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="mt-2 block w-full text-sm text-afc-soft-grey"
+                      disabled={scanning || saving}
+                      onChange={(event) => void importScreenshot(event)}
+                    />
+                  </label>
                   <Input label="Weight (kg)" type="number" step="0.1" value={weightKg} onChange={(event) => setWeightKg(event.target.value)} />
                   <Input label="Body fat %" type="number" step="0.1" value={bodyFat} onChange={(event) => setBodyFat(event.target.value)} />
                   <Input label="Muscle %" type="number" step="0.1" value={muscle} onChange={(event) => setMuscle(event.target.value)} />
+                  <Input label="Skeletal muscle %" type="number" step="0.1" value={skeletalMuscle} onChange={(event) => setSkeletalMuscle(event.target.value)} />
                   <Input label="Water %" type="number" step="0.1" value={water} onChange={(event) => setWater(event.target.value)} />
+                  <Input label="Bone mass (kg)" type="number" step="0.1" value={bone} onChange={(event) => setBone(event.target.value)} />
                   <Input label="Visceral fat" type="number" step="0.1" value={visceral} onChange={(event) => setVisceral(event.target.value)} />
+                  <Input label="Protein %" type="number" step="0.1" value={protein} onChange={(event) => setProtein(event.target.value)} />
+                  <Input label="Subcutaneous fat %" type="number" step="0.1" value={subcutaneous} onChange={(event) => setSubcutaneous(event.target.value)} />
                   <Input label="BMR" type="number" step="1" value={bmr} onChange={(event) => setBmr(event.target.value)} />
+                  <Input label="Body age" type="number" step="1" value={bodyAge} onChange={(event) => setBodyAge(event.target.value)} />
                   <div className="sm:col-span-2">
                     <Input label="Coach note" value={assessment} onChange={(event) => setAssessment(event.target.value)} />
                   </div>

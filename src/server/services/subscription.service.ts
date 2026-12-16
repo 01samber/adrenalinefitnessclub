@@ -4,7 +4,7 @@ import {
   UserRole,
   type Prisma,
 } from "@prisma/client";
-import { NotFoundError } from "@/lib/api-errors";
+import { NotFoundError, ValidationError } from "@/lib/api-errors";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/server/services/audit-log.service";
 import type {
@@ -18,6 +18,7 @@ import {
   monthBoundsFromYYYYMM,
   toDateOnly,
 } from "@/server/utils/dates";
+import { isMembershipRenewalWindow } from "@/server/services/membership.service";
 import {
   firstRowPerSubscriptionId,
   toSafeSubscriptionListItem,
@@ -248,12 +249,13 @@ async function computeSubscriptionSummary(
   const currencies = new Set<string>();
 
   for (const subscription of activeSubsWithPlan) {
-    activeMonthlyValue += Number(subscription.plan.monthlyPrice);
-    if (subscription.includesPtSession) {
+    if (subscription.plan) {
+      activeMonthlyValue += Number(subscription.plan.monthlyPrice);
+      currencies.add(subscription.plan.currency);
+    } else if (subscription.includesPtSession) {
       activeMonthlyValue += ptAmount;
       if (ptOffer) currencies.add(ptOffer.currency);
     }
-    currencies.add(subscription.plan.currency);
   }
 
   let collectedAmount = 0;
@@ -298,6 +300,7 @@ export async function listSubscriptions(query: SubscriptionListQuery) {
       where,
       include: {
         plan: true,
+        renewalPlan: true,
         client: { select: CLIENT_SELECT },
       },
       orderBy: { createdAt: "desc" },
@@ -334,19 +337,20 @@ export async function createSubscription(
     throw new NotFoundError("Client not found");
   }
 
-  const plan = await prisma.plan.findUnique({ where: { id: input.planId } });
+  const isPtOnly = input.kind === "PT_ONLY";
 
-  if (!plan) {
-    throw new NotFoundError("Plan not found");
-  }
-
-  if (input.includesPtSession) {
+  if (!isPtOnly) {
+    const plan = await prisma.plan.findUnique({ where: { id: input.planId ?? "" } });
+    if (!plan) {
+      throw new NotFoundError("Plan not found");
+    }
+  } else {
     const ptOffer = await prisma.ptSessionPrice.findFirst({
       where: { isActive: true },
       orderBy: { updatedAt: "desc" },
     });
     if (!ptOffer) {
-      throw new NotFoundError("Set the PT integrated session price before adding it to a membership");
+      throw new NotFoundError("Set the PT integrated session price before creating a PT subscription");
     }
   }
 
@@ -358,13 +362,13 @@ export async function createSubscription(
   const subscription = await prisma.subscription.create({
     data: {
       clientId: input.clientId,
-      planId: input.planId,
+      planId: isPtOnly ? null : input.planId,
       startDate,
       endDate: input.endDate ? toDateOnly(input.endDate) : null,
       nextBillingDate,
       status: input.status,
       autoRenew: input.autoRenew,
-      includesPtSession: input.includesPtSession,
+      includesPtSession: isPtOnly,
     },
     include: { plan: true },
   });
@@ -446,6 +450,49 @@ export async function cancelSubscription(
     action: "subscription.cancelled",
     entityType: "Subscription",
     entityId: subscription.id,
+  });
+
+  return subscription;
+}
+
+export async function setMembershipRenewal(
+  subscriptionId: string,
+  planId: string | null,
+  actorUserId: string,
+) {
+  const existing = await prisma.subscription.findUnique({
+    where: { id: subscriptionId },
+  });
+
+  if (!existing) {
+    throw new NotFoundError("Subscription not found");
+  }
+
+  if (!isMembershipRenewalWindow(existing.endDate)) {
+    throw new ValidationError(
+      "A membership can be renewed during the last 3 days before it ends",
+    );
+  }
+
+  if (planId) {
+    const plan = await prisma.plan.findUnique({ where: { id: planId } });
+    if (!plan) {
+      throw new NotFoundError("Plan not found");
+    }
+  }
+
+  const subscription = await prisma.subscription.update({
+    where: { id: subscriptionId },
+    data: { renewalPlanId: planId },
+    include: { plan: true, renewalPlan: true },
+  });
+
+  await createAuditLog({
+    actorUserId,
+    action: "subscription.renewal_chosen",
+    entityType: "Subscription",
+    entityId: subscription.id,
+    metadata: { planId },
   });
 
   return subscription;

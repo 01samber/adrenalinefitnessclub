@@ -51,19 +51,24 @@ function toListItem(subscription: ClientSubscription): OwnerSubscriptionListItem
     status: subscription.status,
     autoRenew: subscription.autoRenew,
     includesPtSession: subscription.includesPtSession,
+    renewalPlanId: null,
+    inRenewalWindow: false,
     createdAt: subscription.createdAt,
     updatedAt: subscription.updatedAt,
     client: null,
     latestPayment: null,
-    plan: {
-      id: subscription.plan.id,
-      name: subscription.plan.name,
-      sessionsPerWeek: subscription.plan.sessionsPerWeek,
-      monthlyPrice: subscription.plan.monthlyPrice,
-      currency: subscription.plan.currency,
-      status: subscription.plan.isActive ? "ACTIVE" : "INACTIVE",
-      isActive: subscription.plan.isActive,
-    },
+    renewalPlan: null,
+    plan: subscription.plan
+      ? {
+          id: subscription.plan.id,
+          name: subscription.plan.name,
+          sessionsPerWeek: subscription.plan.sessionsPerWeek,
+          monthlyPrice: subscription.plan.monthlyPrice,
+          currency: subscription.plan.currency,
+          status: subscription.plan.isActive ? "ACTIVE" : "INACTIVE",
+          isActive: subscription.plan.isActive,
+        }
+      : null,
   };
 }
 

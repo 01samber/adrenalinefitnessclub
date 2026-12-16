@@ -141,7 +141,7 @@ async function main() {
   const byPlan = await listSubscriptions({
     page: 1,
     limit: 20,
-    planId: sample.planId,
+    planId: sample.planId ?? undefined,
   });
 
   assert(

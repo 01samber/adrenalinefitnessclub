@@ -50,8 +50,9 @@ export function toSafeListPlan(plan: Plan): SafeListPlan {
 }
 
 export function toSafeListActiveSubscription(
-  subscription: Subscription & { plan: Plan },
-): SafeListActiveSubscription {
+  subscription: Subscription & { plan: Plan | null },
+): SafeListActiveSubscription | null {
+  if (!subscription.plan) return null;
   return {
     id: subscription.id,
     status: subscription.status,

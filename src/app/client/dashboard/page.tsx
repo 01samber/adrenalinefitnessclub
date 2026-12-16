@@ -87,7 +87,7 @@ function ClientDashboardContent() {
   const latestPayment = data?.latestPayment ?? null;
   const latestMeasurement = data?.latestBodyMeasurement ?? null;
   const planName =
-    subscription?.plan.name ?? data?.assignedPlan?.name ?? "—";
+    subscription?.plan?.name ?? data?.assignedPlan?.name ?? "—";
   const paymentNeedsAttention = isPaymentAttention(latestPayment?.status);
   const upcomingCount = data?.upcomingBookings.length ?? 0;
 

@@ -74,6 +74,15 @@ export function apiPost<T>(url: string, body: unknown): Promise<T> {
   });
 }
 
+export async function apiPostForm<T>(url: string, body: FormData): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST",
+    body,
+    credentials: "include",
+  });
+  return parseResponse<T>(response);
+}
+
 export function apiPut<T>(url: string, body: unknown): Promise<T> {
   return request<T>(url, {
     method: "PUT",

@@ -72,8 +72,8 @@ async function main() {
     subscriptionPlanId: activeSubscription?.planId ?? null,
     assignedPlanId: user.clientProfile?.assignedPlanId ?? null,
     planLinked,
-    planName: activeSubscription?.plan.name ?? null,
-    sessionsPerWeek: activeSubscription?.plan.sessionsPerWeek ?? null,
+    planName: activeSubscription?.plan?.name ?? null,
+    sessionsPerWeek: activeSubscription?.plan?.sessionsPerWeek ?? null,
   };
 
   console.log(JSON.stringify(result, null, 2));

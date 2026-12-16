@@ -19,15 +19,36 @@ const subscriptionSearchSchema = z
   .optional()
   .or(z.literal("").transform(() => undefined));
 
-export const createSubscriptionSchema = z.object({
-  clientId: idSchema,
-  planId: idSchema,
-  startDate: dateStringSchema,
-  endDate: dateStringSchema.nullable().optional(),
-  nextBillingDate: dateStringSchema.optional(),
-  status: z.nativeEnum(SubscriptionStatus).default(SubscriptionStatus.ACTIVE),
-  autoRenew: z.boolean().default(true),
-  includesPtSession: z.boolean().default(false),
+export const createSubscriptionSchema = z
+  .object({
+    clientId: idSchema,
+    planId: idSchema.optional(),
+    startDate: dateStringSchema,
+    endDate: dateStringSchema.nullable().optional(),
+    nextBillingDate: dateStringSchema.optional(),
+    status: z.nativeEnum(SubscriptionStatus).default(SubscriptionStatus.ACTIVE),
+    autoRenew: z.boolean().default(true),
+    kind: z.enum(["MEMBERSHIP", "PT_ONLY"]).default("MEMBERSHIP"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.kind === "MEMBERSHIP" && !data.planId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Select a membership",
+        path: ["planId"],
+      });
+    }
+    if (data.kind === "PT_ONLY" && data.planId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A PT integrated session does not use a membership plan",
+        path: ["planId"],
+      });
+    }
+  });
+
+export const renewSubscriptionSchema = z.object({
+  planId: idSchema.nullable(),
 });
 
 export const updateSubscriptionSchema = z

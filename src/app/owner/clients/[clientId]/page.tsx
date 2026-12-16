@@ -470,7 +470,7 @@ function ClientDetailContent() {
     data?.bookings.filter((booking) => booking.status === "COMPLETED").length ??
     0;
   const assignedPlanName =
-    activeSubscription?.plan.name ??
+    activeSubscription?.plan?.name ??
     (data?.profile?.assignedPlanId ? "Plan assigned" : "No plan assigned");
 
   const rosterClientItem = useMemo<OwnerClientListItem | null>(() => {
@@ -480,7 +480,7 @@ function ClientDetailContent() {
       user: data.user,
       profile: data.profile,
       assignedPlan: data.profile?.assignedPlan ?? null,
-      activeSubscription: activeSubscription
+      activeSubscription: activeSubscription?.plan
         ? {
             id: activeSubscription.id,
             status: activeSubscription.status,

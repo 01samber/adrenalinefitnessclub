@@ -13,7 +13,7 @@ interface ClientHeroCardProps {
 export function ClientHeroCard({ data }: ClientHeroCardProps) {
   const subscription = data.activeSubscription;
   const planName =
-    subscription?.plan.name ?? data.assignedPlan?.name ?? "No plan";
+    subscription?.plan?.name ?? data.assignedPlan?.name ?? "No plan";
 
   const chips: { label: string; value: string; tone?: "green" | "default" }[] = [
     { label: "Plan", value: planName },

@@ -1,4 +1,5 @@
 import type { Payment, Plan, Subscription, User } from "@prisma/client";
+import { isMembershipRenewalWindow } from "@/server/services/membership.service";
 import {
   toSafeListPayment,
   toSafeListPlan,
@@ -27,7 +28,9 @@ export type SafeSubscriptionLatestPayment = Omit<SafeListPayment, "dueDate"> & {
 export type OwnerSubscriptionListItem = {
   id: string;
   clientId: string;
-  planId: string;
+  planId: string | null;
+  renewalPlanId: string | null;
+  inRenewalWindow: boolean;
   startDate: string;
   endDate: string | null;
   nextBillingDate: string;
@@ -38,6 +41,7 @@ export type OwnerSubscriptionListItem = {
   updatedAt: string;
   client: SafeSubscriptionListClient | null;
   plan: SafeSubscriptionListPlan | null;
+  renewalPlan: SafeSubscriptionListPlan | null;
   latestPayment: SafeSubscriptionLatestPayment | null;
 };
 
@@ -98,6 +102,7 @@ export function toSafeSubscriptionLatestPayment(
 export function toSafeSubscriptionListItem(
   subscription: Subscription & {
     plan: Plan | null;
+    renewalPlan: Plan | null;
     client: Pick<
       User,
       "id" | "fullName" | "email" | "phoneNumber" | "status"
@@ -109,6 +114,8 @@ export function toSafeSubscriptionListItem(
     id: subscription.id,
     clientId: subscription.clientId,
     planId: subscription.planId,
+    renewalPlanId: subscription.renewalPlanId,
+    inRenewalWindow: isMembershipRenewalWindow(subscription.endDate),
     startDate: subscription.startDate.toISOString(),
     endDate: subscription.endDate?.toISOString() ?? null,
     nextBillingDate: subscription.nextBillingDate.toISOString(),
@@ -121,6 +128,9 @@ export function toSafeSubscriptionListItem(
       ? toSafeSubscriptionListClient(subscription.client)
       : null,
     plan: subscription.plan ? toSafeSubscriptionListPlan(subscription.plan) : null,
+    renewalPlan: subscription.renewalPlan
+      ? toSafeSubscriptionListPlan(subscription.renewalPlan)
+      : null,
     latestPayment: latestPayment
       ? toSafeSubscriptionLatestPayment(latestPayment)
       : null,

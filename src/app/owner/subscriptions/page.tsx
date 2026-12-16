@@ -10,6 +10,7 @@ import { CreateSubscriptionModal } from "@/components/owner/CreateSubscriptionMo
 import { SubscriptionStatusBadge } from "@/components/owner/SubscriptionStatusBadge";
 import { SubscriptionsAmbientBackground } from "@/components/owner/SubscriptionsAmbientBackground";
 import { SubscriptionsWorkspaceSkeleton } from "@/components/owner/SubscriptionsWorkspaceSkeleton";
+import { RenewMembershipModal } from "@/components/owner/RenewMembershipModal";
 import { UpdateSubscriptionModal } from "@/components/owner/UpdateSubscriptionModal";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
@@ -56,12 +57,14 @@ function SubscriptionActions({
   busy,
   onUpdate,
   onCancel,
+  onRenew,
 }: {
   subscription: OwnerSubscriptionListItem;
   clientName: string;
   busy: boolean;
   onUpdate: (subscription: OwnerSubscriptionListItem) => void;
   onCancel: (subscription: OwnerSubscriptionListItem) => void;
+  onRenew: (subscription: OwnerSubscriptionListItem) => void;
 }) {
   return (
     <div className="afc-subscription-actions">
@@ -70,6 +73,18 @@ function SubscriptionActions({
           Open profile
         </Button>
       </Link>
+      {subscription.inRenewalWindow ? (
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          className="min-h-[44px]"
+          disabled={busy}
+          onClick={() => onRenew(subscription)}
+        >
+          Renew
+        </Button>
+      ) : null}
       {canUpdateSubscription(subscription.status) ? (
         <Button
           type="button"
@@ -106,6 +121,7 @@ function SubscriptionMobileCard({
   busy,
   onUpdate,
   onCancel,
+  onRenew,
   rowIndex = 0,
 }: {
   subscription: OwnerSubscriptionListItem;
@@ -114,6 +130,7 @@ function SubscriptionMobileCard({
   busy: boolean;
   onUpdate: (subscription: OwnerSubscriptionListItem) => void;
   onCancel: (subscription: OwnerSubscriptionListItem) => void;
+  onRenew: (subscription: OwnerSubscriptionListItem) => void;
   rowIndex?: number;
 }) {
   return (
@@ -167,6 +184,7 @@ function SubscriptionMobileCard({
           busy={busy}
           onUpdate={onUpdate}
           onCancel={onCancel}
+          onRenew={onRenew}
         />
       </div>
     </article>
@@ -201,6 +219,8 @@ function SubscriptionsContent() {
   const [updateTarget, setUpdateTarget] = useState<OwnerSubscriptionListItem | null>(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<OwnerSubscriptionListItem | null>(null);
+  const [renewTarget, setRenewTarget] = useState<OwnerSubscriptionListItem | null>(null);
+  const [renewOpen, setRenewOpen] = useState(false);
   const [mutationLoading, setMutationLoading] = useState(false);
 
   useEffect(() => {
@@ -373,6 +393,11 @@ function SubscriptionsContent() {
   function openCancelModal(subscription: OwnerSubscriptionListItem) {
     setCancelTarget(subscription);
     setCancelModalOpen(true);
+  }
+
+  function openRenewModal(subscription: OwnerSubscriptionListItem) {
+    setRenewTarget(subscription);
+    setRenewOpen(true);
   }
 
   async function confirmCancel() {
@@ -620,6 +645,7 @@ function SubscriptionsContent() {
                                     busy={mutationLoading}
                                     onUpdate={openUpdateModal}
                                     onCancel={openCancelModal}
+                                    onRenew={openRenewModal}
                                   />
                                 </td>
                               </tr>
@@ -639,6 +665,7 @@ function SubscriptionsContent() {
                           busy={mutationLoading}
                           onUpdate={openUpdateModal}
                           onCancel={openCancelModal}
+                          onRenew={openRenewModal}
                           rowIndex={index}
                         />
                       ))}
@@ -709,6 +736,18 @@ function SubscriptionsContent() {
         onSuccess={(message) => {
           setSuccessMessage(message);
           setUpdateTarget(null);
+          handleRetry();
+        }}
+      />
+
+      <RenewMembershipModal
+        open={renewOpen}
+        subscription={renewTarget}
+        plans={plans}
+        onClose={() => setRenewOpen(false)}
+        onSuccess={(message) => {
+          setSuccessMessage(message);
+          setRenewTarget(null);
           handleRetry();
         }}
       />

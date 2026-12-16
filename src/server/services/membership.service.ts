@@ -18,6 +18,15 @@ import { createNotification } from "@/server/services/notification.service";
 
 const MEMBERSHIP_REMINDER_DAYS = 3;
 
+/** Last three days before the end date, including the end date itself. */
+export function isMembershipRenewalWindow(endDate: Date | null, today = gymToday()): boolean {
+  if (!endDate) return false;
+  const end = asUtcDateOnly(endDate);
+  const opens = addDays(end, -MEMBERSHIP_REMINDER_DAYS);
+  const day = asUtcDateOnly(today);
+  return day.getTime() >= opens.getTime() && day.getTime() <= end.getTime();
+}
+
 export { MEMBERSHIP_PAYMENT_MESSAGE };
 
 export function formatMembershipDate(date: Date): string {
@@ -114,6 +123,8 @@ export async function applyCashMembershipRenewal(input: {
         nextBillingDate: newEnd,
         status: SubscriptionStatus.ACTIVE,
         autoRenew: false,
+        planId: subscription.renewalPlanId ?? subscription.planId,
+        renewalPlanId: null,
       },
     }),
     prisma.paymentReminder.updateMany({

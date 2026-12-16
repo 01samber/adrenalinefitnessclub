@@ -152,10 +152,12 @@ export function CreatePaymentModal({
       { value: "", label: "No subscription link" },
       ...subscriptions.map((subscription) => ({
         value: subscription.id,
-        label: subscription.plan?.name ?? "No plan assigned",
-        helper: subscription.plan
-          ? `${subscription.status} · ${subscription.plan.sessionsPerWeek} sessions/week`
-          : subscription.status,
+        label: subscription.plan?.name ?? (subscription.includesPtSession ? "PT integrated session" : "No plan assigned"),
+        helper: subscription.inRenewalWindow
+          ? "Paying renews this membership for one more month"
+          : subscription.plan
+            ? `${subscription.status} · ${subscription.plan.sessionsPerWeek} sessions/week`
+            : subscription.status,
       })),
     ],
     [subscriptions],
@@ -177,8 +179,10 @@ export function CreatePaymentModal({
 
       if (key === "subscriptionId" && value) {
         const subscription = subscriptions.find((item) => item.id === value);
-        if (subscription?.plan) {
-          const list = Number(subscription.plan.monthlyPrice);
+        const pricedPlan = subscription?.renewalPlan ?? subscription?.plan;
+        const ptOnly = Boolean(subscription?.includesPtSession && !subscription.plan);
+        if (pricedPlan || (ptOnly && ptOffer)) {
+          const list = pricedPlan ? Number(pricedPlan.monthlyPrice) : Number(ptOffer?.price);
           let discountAmount = 0;
           if (clientDiscount?.isActive) {
             const discountValue = Number(clientDiscount.value);
@@ -186,10 +190,8 @@ export function CreatePaymentModal({
               clientDiscount.discountType === "PERCENT" ? (list * discountValue) / 100 : discountValue;
           }
           discountAmount = Math.min(list, Math.max(0, discountAmount));
-          const ptAmount =
-            subscription.includesPtSession && ptOffer ? Number(ptOffer.price) : 0;
-          next.amount = (list - discountAmount + ptAmount).toFixed(2);
-          next.currency = subscription.plan.currency;
+          next.amount = (list - discountAmount).toFixed(2);
+          next.currency = pricedPlan?.currency ?? ptOffer?.currency ?? "USD";
         }
       }
 
@@ -326,7 +328,7 @@ export function CreatePaymentModal({
               placeholder={subscriptionsLoading ? "Loading subscriptions…" : "Optional"}
               disabled={loading || !values.clientId || subscriptionsLoading}
               usePlaceholderOption={false}
-              hint="Choosing a membership fills the amount from its price, this athlete’s discount, and a PT session when the membership includes one."
+              hint="Choosing a membership fills the amount. A paid payment in the last 3 days renews that same membership instead of creating a new one."
             />
             <Input
               label="Amount"

@@ -104,10 +104,10 @@ async function loadClientListSummaries(clientIds: string[]) {
   ]);
 
   const activeSubscriptions = new Map(
-    [...firstRowPerClientId(subscriptions).entries()].map(([clientId, sub]) => [
-      clientId,
-      toSafeListActiveSubscription(sub),
-    ]),
+    [...firstRowPerClientId(subscriptions).entries()].flatMap(([clientId, sub]) => {
+      const safe = toSafeListActiveSubscription(sub);
+      return safe ? [[clientId, safe] as const] : [];
+    }),
   );
 
   const latestPayments = new Map(

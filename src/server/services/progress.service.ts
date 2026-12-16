@@ -68,7 +68,12 @@ export async function recordManualProgress(
     musclePercentage?: number;
     waterPercentage?: number;
     visceralFatKg?: number;
+    boneMassKg?: number;
+    proteinPercentage?: number;
+    subcutaneousFatPercentage?: number;
+    skeletalMusclePercentage?: number;
     basalMetabolicRate?: number;
+    metabolicAge?: number;
     notes?: string;
     coachAssessment?: string;
   },
@@ -105,7 +110,12 @@ export async function recordManualProgress(
       musclePercentage: input.musclePercentage ?? null,
       waterPercentage: input.waterPercentage ?? null,
       visceralFatKg: input.visceralFatKg ?? null,
+      boneMassKg: input.boneMassKg ?? null,
+      proteinPercentage: input.proteinPercentage ?? null,
+      subcutaneousFatPercentage: input.subcutaneousFatPercentage ?? null,
+      skeletalMusclePercentage: input.skeletalMusclePercentage ?? null,
       basalMetabolicRate: input.basalMetabolicRate ?? null,
+      metabolicAge: input.metabolicAge ?? null,
       notes: input.notes ?? null,
       coachAssessment: input.coachAssessment ?? null,
     },

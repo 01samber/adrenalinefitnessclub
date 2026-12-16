@@ -32,7 +32,7 @@ interface FormState {
   endDate: string;
   nextBillingDate: string;
   autoRenew: boolean;
-  includesPtSession: boolean;
+  kind: "MEMBERSHIP" | "PT_ONLY";
 }
 
 function createInitialFormState(presetClientId?: string): FormState {
@@ -44,7 +44,7 @@ function createInitialFormState(presetClientId?: string): FormState {
     endDate: "",
     nextBillingDate: defaultNextBillingDate(startDate),
     autoRenew: true,
-    includesPtSession: false,
+    kind: "MEMBERSHIP",
   };
 }
 
@@ -152,8 +152,12 @@ export function CreateSubscriptionModal({
       setSubmitError("Select an athlete for this membership.");
       return;
     }
-    if (!values.planId) {
+    if (values.kind === "MEMBERSHIP" && !values.planId) {
       setSubmitError("Select a membership plan.");
+      return;
+    }
+    if (values.kind === "PT_ONLY" && !ptOffer) {
+      setSubmitError("Save a PT integrated session price before creating that subscription.");
       return;
     }
     if (!values.startDate) {
@@ -166,12 +170,12 @@ export function CreateSubscriptionModal({
     try {
       const payload: Record<string, unknown> = {
         clientId: values.clientId,
-        planId: values.planId,
         startDate: values.startDate,
         status: "ACTIVE",
         autoRenew: values.autoRenew,
-        includesPtSession: values.includesPtSession,
+        kind: values.kind,
       };
+      if (values.kind === "MEMBERSHIP") payload.planId = values.planId;
 
       if (values.endDate) payload.endDate = values.endDate;
       if (values.nextBillingDate) payload.nextBillingDate = values.nextBillingDate;
@@ -243,9 +247,9 @@ export function CreateSubscriptionModal({
                 value={values.planId}
                 options={planOptions}
                 onChange={(value) => updateField("planId", value)}
-                placeholder={plansLoading ? "Loading plans…" : "Select plan"}
-                required
-                disabled={loading || plansLoading}
+                placeholder={values.kind === "PT_ONLY" ? "Not used for a PT session" : plansLoading ? "Loading plans…" : "Select plan"}
+                required={values.kind === "MEMBERSHIP"}
+                disabled={loading || plansLoading || values.kind === "PT_ONLY"}
               />
               <Input
                 label="Start date"
@@ -280,18 +284,31 @@ export function CreateSubscriptionModal({
               </p>
             ) : null}
 
-            <label className="mt-4 flex min-h-[44px] items-center gap-3 text-sm text-afc-light-grey">
-              <input
-                type="checkbox"
-                checked={values.includesPtSession}
-                onChange={(event) => updateField("includesPtSession", event.target.checked)}
-                disabled={loading || !ptOffer}
-                className="h-4 w-4 rounded border-afc-border-grey bg-afc-black/50 text-afc-gold focus:ring-afc-gold/25"
-              />
-              {ptOffer
-                ? `Add ${ptOffer.name} (${ptOffer.currency} ${ptOffer.price})`
-                : "Save a PT integrated session price before adding it here"}
-            </label>
+            <fieldset className="mt-4 space-y-2 text-sm text-afc-light-grey">
+              <legend className="mb-2 font-medium">Subscription</legend>
+              <label className="flex min-h-[44px] items-center gap-3">
+                <input
+                  type="radio"
+                  name="subscription-kind"
+                  checked={values.kind === "MEMBERSHIP"}
+                  onChange={() => updateField("kind", "MEMBERSHIP")}
+                  disabled={loading}
+                />
+                A membership plan
+              </label>
+              <label className="flex min-h-[44px] items-center gap-3">
+                <input
+                  type="radio"
+                  name="subscription-kind"
+                  checked={values.kind === "PT_ONLY"}
+                  onChange={() => updateField("kind", "PT_ONLY")}
+                  disabled={loading || !ptOffer}
+                />
+                {ptOffer
+                  ? `PT integrated session only (${ptOffer.currency} ${ptOffer.price})`
+                  : "Save a PT integrated session price before choosing it"}
+              </label>
+            </fieldset>
 
             <label className="mt-4 flex min-h-[44px] items-center gap-3 text-sm text-afc-light-grey">
               <input

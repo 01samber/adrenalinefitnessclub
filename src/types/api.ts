@@ -97,7 +97,7 @@ export type OwnerClientsData = PaginatedResponse<OwnerClientListItem>;
 export interface ClientSubscription {
   id: string;
   clientId: string;
-  planId: string;
+  planId: string | null;
   startDate: string;
   endDate: string | null;
   nextBillingDate: string;
@@ -106,7 +106,7 @@ export interface ClientSubscription {
   includesPtSession: boolean;
   createdAt: string;
   updatedAt: string;
-  plan: MembershipPlan;
+  plan: MembershipPlan | null;
 }
 
 export interface OwnerSubscriptionClientSummary {
@@ -140,7 +140,9 @@ export interface OwnerSubscriptionLatestPayment {
 export interface OwnerSubscriptionListItem {
   id: string;
   clientId: string;
-  planId: string;
+  planId: string | null;
+  renewalPlanId: string | null;
+  inRenewalWindow: boolean;
   startDate: string;
   endDate: string | null;
   nextBillingDate: string;
@@ -151,6 +153,7 @@ export interface OwnerSubscriptionListItem {
   updatedAt: string;
   client: OwnerSubscriptionClientSummary | null;
   plan: OwnerSubscriptionPlanSummary | null;
+  renewalPlan: OwnerSubscriptionPlanSummary | null;
   latestPayment: OwnerSubscriptionLatestPayment | null;
 }
 

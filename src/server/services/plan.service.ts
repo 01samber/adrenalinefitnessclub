@@ -47,17 +47,21 @@ export type SafeSubscriptionWithPlan = {
 };
 
 export function toSafeSubscriptionWithPlan(
-  subscription: Subscription & { plan: Plan },
+  subscription: Subscription & { plan: Plan | null },
 ): SafeSubscriptionWithPlan {
+  if (!subscription.plan) {
+    throw new Error("Membership plan is missing");
+  }
+  const plan = subscription.plan;
   return {
     id: subscription.id,
     status: subscription.status,
     plan: {
-      id: subscription.plan.id,
-      name: subscription.plan.name,
-      sessionsPerWeek: subscription.plan.sessionsPerWeek,
-      monthlyPrice: subscription.plan.monthlyPrice.toString(),
-      currency: subscription.plan.currency,
+      id: plan.id,
+      name: plan.name,
+      sessionsPerWeek: plan.sessionsPerWeek,
+      monthlyPrice: plan.monthlyPrice.toString(),
+      currency: plan.currency,
     },
     startDate: subscription.startDate.toISOString().slice(0, 10),
     nextBillingDate: subscription.nextBillingDate.toISOString().slice(0, 10),

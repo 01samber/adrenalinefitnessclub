@@ -47,7 +47,7 @@ function createInitialFormState(
   }
 
   return {
-    planId: subscription.planId,
+    planId: subscription.planId ?? "",
     endDate: subscription.endDate?.slice(0, 10) ?? "",
     nextBillingDate: subscription.nextBillingDate?.slice(0, 10) ?? "",
     status: subscription.status as SubscriptionStatus,

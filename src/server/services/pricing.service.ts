@@ -145,22 +145,35 @@ export async function membershipQuoteForClient(clientId: string) {
     return null;
   }
 
+  if (!subscription.plan && subscription.includesPtSession) {
+    const ptOffer = await prisma.ptSessionPrice.findFirst({
+      where: { isActive: true },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (!ptOffer) return null;
+    const quote = quoteMembership(ptOffer.price, ptOffer.currency, discount);
+    return {
+      planName: ptOffer.name,
+      sessionsPerWeek: 0,
+      ...quote,
+      includesPtSession: true,
+      ptName: ptOffer.name,
+      ptPrice: ptOffer.price.toString(),
+    };
+  }
+
+  if (!subscription.plan) {
+    return null;
+  }
+
   const quote = quoteMembership(subscription.plan.monthlyPrice, subscription.plan.currency, discount);
-  const ptOffer = subscription.includesPtSession
-    ? await prisma.ptSessionPrice.findFirst({
-        where: { isActive: true },
-        orderBy: { updatedAt: "desc" },
-      })
-    : null;
-  const ptAmount = ptOffer ? Number(ptOffer.price) : 0;
 
   return {
     planName: subscription.plan.name,
     sessionsPerWeek: subscription.plan.sessionsPerWeek,
     ...quote,
-    includesPtSession: subscription.includesPtSession,
-    ptName: ptOffer?.name ?? null,
-    ptPrice: ptOffer ? ptOffer.price.toString() : null,
-    price: (Number(quote.price) + ptAmount).toFixed(2),
+    includesPtSession: false,
+    ptName: null,
+    ptPrice: null,
   };
 }

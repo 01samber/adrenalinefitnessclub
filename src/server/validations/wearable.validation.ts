@@ -32,7 +32,12 @@ const okokFields = {
   musclePercentage: z.coerce.number().min(0).max(100).optional(),
   waterPercentage: z.coerce.number().min(0).max(100).optional(),
   visceralFatKg: z.coerce.number().min(0).max(100).optional(),
+  boneMassKg: z.coerce.number().min(0).max(50).optional(),
+  proteinPercentage: z.coerce.number().min(0).max(100).optional(),
+  subcutaneousFatPercentage: z.coerce.number().min(0).max(100).optional(),
+  skeletalMusclePercentage: z.coerce.number().min(0).max(100).optional(),
   basalMetabolicRate: z.coerce.number().int().positive().max(10000).optional(),
+  metabolicAge: z.coerce.number().int().positive().max(120).optional(),
 };
 
 export const okokReadingSchema = z.object({

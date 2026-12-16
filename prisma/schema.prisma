@@ -259,7 +259,8 @@ model Plan {
   updatedAt       DateTime @updatedAt
 
   assignedProfiles ClientProfile[]
-  subscriptions    Subscription[]
+  subscriptions    Subscription[] @relation("SubscriptionPlan")
+  renewalSubscriptions Subscription[] @relation("SubscriptionRenewalPlan")
 
   @@map("plans")
 }
@@ -270,7 +271,8 @@ model Plan {
 model Subscription {
   id              String             @id @default(cuid())
   clientId        String
-  planId          String
+  planId          String?
+  renewalPlanId   String?
   startDate       DateTime           @db.Date
   endDate         DateTime?          @db.Date
   nextBillingDate DateTime           @db.Date
@@ -281,7 +283,8 @@ model Subscription {
   updatedAt       DateTime           @updatedAt
 
   client   User              @relation("SubscriptionClient", fields: [clientId], references: [id], onDelete: Restrict)
-  plan     Plan              @relation(fields: [planId], references: [id], onDelete: Restrict)
+  plan     Plan?             @relation("SubscriptionPlan", fields: [planId], references: [id], onDelete: Restrict)
+  renewalPlan Plan?          @relation("SubscriptionRenewalPlan", fields: [renewalPlanId], references: [id], onDelete: SetNull)
   payments Payment[]
   reminders PaymentReminder[]
 
@@ -369,6 +372,10 @@ model BodyMeasurement {
   waterPercentage      Decimal?  @db.Decimal(5, 2)
   waterLiters          Decimal?  @db.Decimal(6, 2)
   visceralFatKg        Decimal?  @db.Decimal(5, 2)
+  boneMassKg           Decimal?  @db.Decimal(6, 2)
+  proteinPercentage    Decimal?  @db.Decimal(5, 2)
+  subcutaneousFatPercentage Decimal? @db.Decimal(5, 2)
+  skeletalMusclePercentage  Decimal? @db.Decimal(5, 2)
   basalMetabolicRate   Int?
   metabolicAge         Int?
   chestCm              Decimal?  @db.Decimal(5, 2)
