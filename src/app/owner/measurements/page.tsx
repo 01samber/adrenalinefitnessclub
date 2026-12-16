@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppleWatchProcedure } from "@/components/progress/AppleWatchProcedure";
+import { measurementToOkokValues, OkokDetails } from "@/components/progress/OkokDetails";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -11,6 +12,14 @@ import { HeroBand } from "@/components/ui/HeroBand";
 import { Input } from "@/components/ui/Input";
 import { ApiClientError, apiDelete, apiGet, apiPost, apiPostForm, apiPut } from "@/lib/api-client";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
+import {
+  EMPTY_OKOK_DRAFT,
+  EMPTY_OKOK_RATINGS,
+  OKOK_FIELDS,
+  type OkokDraft,
+  type OkokFieldKey,
+  type OkokRatings,
+} from "@/types/okok";
 import type { MembershipQuote } from "@/types/api";
 
 interface Athlete {
@@ -25,25 +34,22 @@ interface Measurement {
   weightKg: string;
   bmi: string | null;
   bodyFatPercentage: string | null;
+  bodyFatKg: string | null;
+  skeletalMusclePercentage: string | null;
+  skeletalMuscleKg: string | null;
+  musclePercentage: string | null;
+  muscleKg: string | null;
+  waterPercentage: string | null;
+  waterLiters: string | null;
+  visceralFatKg: string | null;
+  basalMetabolicRate: number | null;
+  okokRatings: OkokRatings | null;
   coachAssessment: string | null;
-}
-
-interface Metric {
-  id: string;
-  metricType: string;
-  value: string;
-  unit: string;
-  recordedAt: string;
-  source: string;
 }
 
 interface ProgressPayload {
   athlete: Athlete & { heightCm: string | null };
   measurements: Measurement[];
-  wearables: {
-    connections: { id: string; label: string; status: string; deviceLabel: string | null }[];
-    metrics: Metric[];
-  };
   membership: MembershipQuote | null;
   discount: { discountType: "PERCENT" | "FIXED"; value: string; note: string | null } | null;
   appleWatchProcedure: {
@@ -57,7 +63,12 @@ function formatWhen(value: string) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
+function figureText(value: number | null, digits: number) {
+  return value == null ? "" : value.toFixed(digits);
+}
+
 function OwnerProgressContent() {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [clientId, setClientId] = useState("");
   const [progress, setProgress] = useState<ProgressPayload | null>(null);
@@ -66,17 +77,8 @@ function OwnerProgressContent() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [weightKg, setWeightKg] = useState("");
-  const [bodyFat, setBodyFat] = useState("");
-  const [muscle, setMuscle] = useState("");
-  const [skeletalMuscle, setSkeletalMuscle] = useState("");
-  const [water, setWater] = useState("");
-  const [bone, setBone] = useState("");
-  const [visceral, setVisceral] = useState("");
-  const [protein, setProtein] = useState("");
-  const [subcutaneous, setSubcutaneous] = useState("");
-  const [bmr, setBmr] = useState("");
-  const [bodyAge, setBodyAge] = useState("");
+  const [draft, setDraft] = useState<OkokDraft>(EMPTY_OKOK_DRAFT);
+  const [ratings, setRatings] = useState<OkokRatings>(EMPTY_OKOK_RATINGS);
   const [assessment, setAssessment] = useState("");
   const [scanning, setScanning] = useState(false);
   const [discountType, setDiscountType] = useState<"PERCENT" | "FIXED">("PERCENT");
@@ -118,29 +120,25 @@ function OwnerProgressContent() {
 
   function fillFromScan(reading: {
     weightKg: number | null;
+    bmi: number | null;
     bodyFatPercentage: number | null;
-    musclePercentage: number | null;
+    bodyFatKg: number | null;
     skeletalMusclePercentage: number | null;
+    skeletalMuscleKg: number | null;
+    musclePercentage: number | null;
+    muscleKg: number | null;
     waterPercentage: number | null;
-    boneMassKg: number | null;
+    waterKg: number | null;
     visceralFatKg: number | null;
-    proteinPercentage: number | null;
-    subcutaneousFatPercentage: number | null;
     basalMetabolicRate: number | null;
-    metabolicAge: number | null;
+    ratings: OkokRatings;
   }) {
-    const text = (value: number | null) => (value == null ? "" : String(value));
-    setWeightKg(text(reading.weightKg));
-    setBodyFat(text(reading.bodyFatPercentage));
-    setMuscle(text(reading.musclePercentage));
-    setSkeletalMuscle(text(reading.skeletalMusclePercentage));
-    setWater(text(reading.waterPercentage));
-    setBone(text(reading.boneMassKg));
-    setVisceral(text(reading.visceralFatKg));
-    setProtein(text(reading.proteinPercentage));
-    setSubcutaneous(text(reading.subcutaneousFatPercentage));
-    setBmr(text(reading.basalMetabolicRate));
-    setBodyAge(text(reading.metabolicAge));
+    const next = { ...EMPTY_OKOK_DRAFT };
+    for (const field of OKOK_FIELDS) {
+      next[field.key] = figureText(reading[field.key], field.digits);
+    }
+    setDraft(next);
+    setRatings(reading.ratings);
   }
 
   async function importScreenshot(event: React.ChangeEvent<HTMLInputElement>) {
@@ -155,7 +153,7 @@ function OwnerProgressContent() {
       body.set("image", file);
       const reading = await apiPostForm<Parameters<typeof fillFromScan>[0]>("/api/owner/progress/scan", body);
       fillFromScan(reading);
-      setNotice("OKOK screenshot read. Check the labels, then save the reading.");
+      setNotice("OKOK screenshot read. Check the figures, then save the reading.");
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Could not read the screenshot.");
     } finally {
@@ -170,32 +168,19 @@ function OwnerProgressContent() {
     setError("");
     setNotice("");
     try {
-      await apiPost("/api/owner/progress", {
-        clientId,
-        ...(weightKg ? { weightKg: Number(weightKg) } : {}),
-        ...(bodyFat ? { bodyFatPercentage: Number(bodyFat) } : {}),
-        ...(muscle ? { musclePercentage: Number(muscle) } : {}),
-        ...(water ? { waterPercentage: Number(water) } : {}),
-        ...(skeletalMuscle ? { skeletalMusclePercentage: Number(skeletalMuscle) } : {}),
-        ...(bone ? { boneMassKg: Number(bone) } : {}),
-        ...(visceral ? { visceralFatKg: Number(visceral) } : {}),
-        ...(protein ? { proteinPercentage: Number(protein) } : {}),
-        ...(subcutaneous ? { subcutaneousFatPercentage: Number(subcutaneous) } : {}),
-        ...(bmr ? { basalMetabolicRate: Number(bmr) } : {}),
-        ...(bodyAge ? { metabolicAge: Number(bodyAge) } : {}),
-        ...(assessment.trim() ? { coachAssessment: assessment.trim() } : {}),
-      });
-      setWeightKg("");
-      setBodyFat("");
-      setMuscle("");
-      setWater("");
-      setSkeletalMuscle("");
-      setBone("");
-      setVisceral("");
-      setProtein("");
-      setSubcutaneous("");
-      setBmr("");
-      setBodyAge("");
+      const payload: Record<string, unknown> = { clientId };
+      for (const field of OKOK_FIELDS) {
+        const raw = draft[field.key].trim();
+        if (!raw) continue;
+        const numeric = Number(raw);
+        if (!Number.isFinite(numeric)) continue;
+        payload[field.key] = field.key === "basalMetabolicRate" ? Math.round(numeric) : numeric;
+      }
+      if (Object.values(ratings).some(Boolean)) payload.okokRatings = ratings;
+      if (assessment.trim()) payload.coachAssessment = assessment.trim();
+      await apiPost("/api/owner/progress", payload);
+      setDraft(EMPTY_OKOK_DRAFT);
+      setRatings(EMPTY_OKOK_RATINGS);
       setAssessment("");
       setNotice("OKOK reading saved. This athlete can see it on their Progress page.");
       setReloadKey((key) => key + 1);
@@ -257,8 +242,8 @@ function OwnerProgressContent() {
         <div className="afc-page-stack space-y-6">
           <HeroBand
             kicker="Athletes"
-            headline="Import an OKOK screenshot. The scale numbers fill the labels."
-            detail="Only you can import. Athletes can view the saved reading. The labels match the OKOK International screen: weight, body fat, muscle, skeletal muscle, water, bone, visceral fat, protein, subcutaneous fat, BMR, and body age."
+            headline="Import an OKOK screenshot. The details list fills in."
+            detail="Only you can import. Athletes can view the saved reading. The list matches the OKOK Details screen: weight, BMI, fat, muscle, water, V-fat, and basal metabolism, with the status under each number."
           />
           <AppleWatchProcedure procedure={progress?.appleWatchProcedure ?? null} />
           <label className="flex max-w-md flex-col gap-2 text-sm font-medium text-afc-light-grey">
@@ -280,39 +265,38 @@ function OwnerProgressContent() {
           </label>
           {error ? <p className="text-sm text-afc-red">{error}</p> : null}
           {notice ? <p className="text-sm text-afc-green">{notice}</p> : null}
+          {clientId ? (
+            <Card title="OKOK details" subtitle={progress?.athlete.fullName ?? "Choose a screenshot of the OKOK Details screen"}>
+              <form className="space-y-4" onSubmit={saveProgress}>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(event) => void importScreenshot(event)}
+                />
+                <Button
+                  type="button"
+                  fullWidth
+                  loading={scanning}
+                  disabled={saving}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Import OKOK screenshot
+                </Button>
+                <OkokDetails
+                  editable
+                  values={draft}
+                  ratings={ratings}
+                  onChange={(key: OkokFieldKey, value) => setDraft((current) => ({ ...current, [key]: value }))}
+                />
+                <Input label="Coach note" value={assessment} onChange={(event) => setAssessment(event.target.value)} />
+                <Button type="submit" loading={saving} disabled={scanning}>Save progress</Button>
+              </form>
+            </Card>
+          ) : null}
           {progress ? (
             <div className="grid gap-5 lg:grid-cols-2">
-              <Card title="OKOK reading" subtitle={progress.athlete.fullName}>
-                <form className="grid gap-3 sm:grid-cols-2" onSubmit={saveProgress}>
-                  <label className="sm:col-span-2 text-sm font-medium text-afc-light-grey">
-                    Import OKOK screenshot
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="mt-2 block w-full text-sm text-afc-soft-grey"
-                      disabled={scanning || saving}
-                      onChange={(event) => void importScreenshot(event)}
-                    />
-                  </label>
-                  <Input label="Weight (kg)" type="number" step="0.1" value={weightKg} onChange={(event) => setWeightKg(event.target.value)} />
-                  <Input label="Body fat %" type="number" step="0.1" value={bodyFat} onChange={(event) => setBodyFat(event.target.value)} />
-                  <Input label="Muscle %" type="number" step="0.1" value={muscle} onChange={(event) => setMuscle(event.target.value)} />
-                  <Input label="Skeletal muscle %" type="number" step="0.1" value={skeletalMuscle} onChange={(event) => setSkeletalMuscle(event.target.value)} />
-                  <Input label="Water %" type="number" step="0.1" value={water} onChange={(event) => setWater(event.target.value)} />
-                  <Input label="Bone mass (kg)" type="number" step="0.1" value={bone} onChange={(event) => setBone(event.target.value)} />
-                  <Input label="Visceral fat" type="number" step="0.1" value={visceral} onChange={(event) => setVisceral(event.target.value)} />
-                  <Input label="Protein %" type="number" step="0.1" value={protein} onChange={(event) => setProtein(event.target.value)} />
-                  <Input label="Subcutaneous fat %" type="number" step="0.1" value={subcutaneous} onChange={(event) => setSubcutaneous(event.target.value)} />
-                  <Input label="BMR" type="number" step="1" value={bmr} onChange={(event) => setBmr(event.target.value)} />
-                  <Input label="Body age" type="number" step="1" value={bodyAge} onChange={(event) => setBodyAge(event.target.value)} />
-                  <div className="sm:col-span-2">
-                    <Input label="Coach note" value={assessment} onChange={(event) => setAssessment(event.target.value)} />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Button type="submit" loading={saving}>Save progress</Button>
-                  </div>
-                </form>
-              </Card>
               <Card title="Private discount" subtitle="Shown only on this athlete’s membership">
                 {progress.membership ? (
                   <p className="mb-4 text-sm text-afc-soft-grey">
@@ -344,13 +328,14 @@ function OwnerProgressContent() {
                   </div>
                 </form>
               </Card>
-              <Card title="Body record" subtitle="Latest measurements">
+              <Card title="Saved readings" subtitle="Newest first">
                 {progress.measurements.length ? (
-                  <ul className="space-y-3 text-sm">
+                  <ul className="space-y-6">
                     {progress.measurements.map((item) => (
-                      <li key={item.id} className="border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                        <p className="text-afc-white">{formatWhen(item.measuredAt)} · {item.weightKg} kg{item.bmi ? ` · BMI ${item.bmi}` : ""}</p>
-                        {item.coachAssessment ? <p className="text-afc-soft-grey">{item.coachAssessment}</p> : null}
+                      <li key={item.id}>
+                        <p className="mb-2 text-sm text-afc-white">{formatWhen(item.measuredAt)}</p>
+                        <OkokDetails values={measurementToOkokValues(item)} ratings={item.okokRatings} />
+                        {item.coachAssessment ? <p className="mt-2 text-sm text-afc-soft-grey">{item.coachAssessment}</p> : null}
                       </li>
                     ))}
                   </ul>

@@ -1,4 +1,4 @@
-import { UserRole } from "@prisma/client";
+import { Prisma, UserRole } from "@prisma/client";
 import { NotFoundError, ValidationError } from "@/lib/api-errors";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/server/services/audit-log.service";
@@ -139,18 +139,22 @@ export async function createMeasurement(
       measuredAt: new Date(input.measuredAt),
       weightKg: input.weightKg,
       heightCmSnapshot: input.heightCmSnapshot,
-      bmi: derived.bmi,
+      bmi: input.bmi ?? derived.bmi,
       bodyFatPercentage: input.bodyFatPercentage ?? null,
-      bodyFatKg: derived.bodyFatKg ?? null,
+      bodyFatKg: input.bodyFatKg ?? derived.bodyFatKg ?? null,
       musclePercentage: input.musclePercentage ?? null,
       muscleKg: input.muscleKg ?? derived.muscleKg ?? null,
       waterPercentage: input.waterPercentage ?? null,
-      waterLiters: derived.waterLiters ?? null,
+      waterLiters: input.waterKg ?? derived.waterLiters ?? null,
       visceralFatKg: input.visceralFatKg ?? null,
       boneMassKg: input.boneMassKg ?? null,
       proteinPercentage: input.proteinPercentage ?? null,
       subcutaneousFatPercentage: input.subcutaneousFatPercentage ?? null,
       skeletalMusclePercentage: input.skeletalMusclePercentage ?? null,
+      skeletalMuscleKg: input.skeletalMuscleKg ?? null,
+      okokRatings: input.okokRatings
+        ? (input.okokRatings as Prisma.InputJsonValue)
+        : undefined,
       basalMetabolicRate: input.basalMetabolicRate ?? null,
       metabolicAge: input.metabolicAge ?? null,
       chestCm: input.chestCm ?? null,
@@ -219,6 +223,11 @@ export async function createOwnerClientMeasurement(
       proteinPercentage: input.proteinPercentage ?? null,
       subcutaneousFatPercentage: input.subcutaneousFatPercentage ?? null,
       skeletalMusclePercentage: input.skeletalMusclePercentage ?? null,
+      skeletalMuscleKg: input.skeletalMuscleKg ?? null,
+      bmi: input.bmi ?? null,
+      bodyFatKg: input.bodyFatKg ?? null,
+      waterKg: input.waterKg ?? null,
+      okokRatings: input.okokRatings ?? null,
       basalMetabolicRate: input.basalMetabolicRate ?? null,
       metabolicAge: input.metabolicAge ?? null,
       chestCm: input.chestCm ?? null,

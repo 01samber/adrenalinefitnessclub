@@ -1,6 +1,7 @@
 import { WearableProvider } from "@prisma/client";
 import { z } from "zod";
 import { idSchema } from "@/server/validations/common.validation";
+import { okokFigureFields } from "@/server/validations/okok.validation";
 
 export const connectWatchSchema = z.object({
   provider: z.enum([WearableProvider.APPLE_HEALTH, WearableProvider.HEALTH_CONNECT]),
@@ -38,6 +39,7 @@ const okokFields = {
   skeletalMusclePercentage: z.coerce.number().min(0).max(100).optional(),
   basalMetabolicRate: z.coerce.number().int().positive().max(10000).optional(),
   metabolicAge: z.coerce.number().int().positive().max(120).optional(),
+  ...okokFigureFields,
 };
 
 export const okokReadingSchema = z.object({

@@ -72,6 +72,12 @@ export async function recordManualProgress(
     proteinPercentage?: number;
     subcutaneousFatPercentage?: number;
     skeletalMusclePercentage?: number;
+    skeletalMuscleKg?: number;
+    bmi?: number;
+    bodyFatKg?: number;
+    muscleKg?: number;
+    waterKg?: number;
+    okokRatings?: Record<string, string | null | undefined>;
     basalMetabolicRate?: number;
     metabolicAge?: number;
     notes?: string;
@@ -114,6 +120,12 @@ export async function recordManualProgress(
       proteinPercentage: input.proteinPercentage ?? null,
       subcutaneousFatPercentage: input.subcutaneousFatPercentage ?? null,
       skeletalMusclePercentage: input.skeletalMusclePercentage ?? null,
+      skeletalMuscleKg: input.skeletalMuscleKg ?? null,
+      bmi: input.bmi ?? null,
+      bodyFatKg: input.bodyFatKg ?? null,
+      muscleKg: input.muscleKg ?? null,
+      waterKg: input.waterKg ?? null,
+      okokRatings: input.okokRatings ?? null,
       basalMetabolicRate: input.basalMetabolicRate ?? null,
       metabolicAge: input.metabolicAge ?? null,
       notes: input.notes ?? null,

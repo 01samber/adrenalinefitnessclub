@@ -1,31 +1,39 @@
 import { ValidationError } from "@/lib/api-errors";
+import {
+  EMPTY_OKOK_RATINGS,
+  type OkokRatings,
+} from "@/types/okok";
 
 export interface OkokReading {
   weightKg: number | null;
+  bmi: number | null;
   bodyFatPercentage: number | null;
-  musclePercentage: number | null;
-  waterPercentage: number | null;
-  boneMassKg: number | null;
-  visceralFatKg: number | null;
-  proteinPercentage: number | null;
-  subcutaneousFatPercentage: number | null;
+  bodyFatKg: number | null;
   skeletalMusclePercentage: number | null;
+  skeletalMuscleKg: number | null;
+  musclePercentage: number | null;
+  muscleKg: number | null;
+  waterPercentage: number | null;
+  waterKg: number | null;
+  visceralFatKg: number | null;
   basalMetabolicRate: number | null;
-  metabolicAge: number | null;
+  ratings: OkokRatings;
 }
 
 const EMPTY_READING: OkokReading = {
   weightKg: null,
+  bmi: null,
   bodyFatPercentage: null,
-  musclePercentage: null,
-  waterPercentage: null,
-  boneMassKg: null,
-  visceralFatKg: null,
-  proteinPercentage: null,
-  subcutaneousFatPercentage: null,
+  bodyFatKg: null,
   skeletalMusclePercentage: null,
+  skeletalMuscleKg: null,
+  musclePercentage: null,
+  muscleKg: null,
+  waterPercentage: null,
+  waterKg: null,
+  visceralFatKg: null,
   basalMetabolicRate: null,
-  metabolicAge: null,
+  ratings: { ...EMPTY_OKOK_RATINGS },
 };
 
 function asNumber(value: unknown): number | null {
@@ -35,6 +43,13 @@ function asNumber(value: unknown): number | null {
     return Number.isFinite(numeric) ? numeric : null;
   }
   return null;
+}
+
+function asStatus(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text || text.length > 40 || /^\d/.test(text)) return null;
+  return text;
 }
 
 export async function readOkokScreenshot(image: Buffer, mimeType: string): Promise<OkokReading> {
@@ -56,12 +71,22 @@ export async function readOkokScreenshot(image: Buffer, mimeType: string): Promi
             parts: [
               {
                 text: [
-                  "Read this OKOK International scale screenshot.",
-                  "Return JSON only with these keys, using a number or null when the screen does not show that figure:",
-                  "weightKg, bodyFatPercentage, musclePercentage, waterPercentage, boneMassKg,",
-                  "visceralFat, proteinPercentage, subcutaneousFatPercentage, skeletalMusclePercentage,",
-                  "basalMetabolicRate, bodyAge.",
-                  "Use the numbers next to those OKOK labels. Do not invent a number that is not on the screen.",
+                  "Read this OKOK International Details screenshot.",
+                  "Return JSON only. Use a number or null, and the status word printed under that number (Healthy, High, Perfect, Low) or null.",
+                  "Keys:",
+                  "weightKg and weightStatus for Weight(Kg),",
+                  "bmi and bmiStatus for BMI,",
+                  "bodyFatPercentage and fatStatus for Fat(%),",
+                  "bodyFatKg and bodyFatWeightStatus for Body fat weight(Kg),",
+                  "skeletalMusclePercentage and skeletalMusclePercentageStatus for Skeletal muscle mass percentage(%),",
+                  "skeletalMuscleKg and skeletalMuscleWeightStatus for Skeletal muscle weight(Kg),",
+                  "musclePercentage and musclePercentageStatus for Muscle Percent(%),",
+                  "muscleKg and muscleWeightStatus for Muscle weight(Kg),",
+                  "waterPercentage and waterPercentageStatus for Water(%),",
+                  "waterKg and waterWeightStatus for Weight of water(Kg),",
+                  "visceralFat and visceralFatStatus for V-fat,",
+                  "basalMetabolicRate and metabolismStatus for Basal metabolism(kcal), BMR, or the kcal row.",
+                  "Do not invent a number or a status that is not on the screen.",
                 ].join(" "),
               },
               {
@@ -99,15 +124,30 @@ export async function readOkokScreenshot(image: Buffer, mimeType: string): Promi
   return {
     ...EMPTY_READING,
     weightKg: asNumber(parsed.weightKg),
+    bmi: asNumber(parsed.bmi),
     bodyFatPercentage: asNumber(parsed.bodyFatPercentage),
-    musclePercentage: asNumber(parsed.musclePercentage),
-    waterPercentage: asNumber(parsed.waterPercentage),
-    boneMassKg: asNumber(parsed.boneMassKg),
-    visceralFatKg: asNumber(parsed.visceralFat),
-    proteinPercentage: asNumber(parsed.proteinPercentage),
-    subcutaneousFatPercentage: asNumber(parsed.subcutaneousFatPercentage),
+    bodyFatKg: asNumber(parsed.bodyFatKg),
     skeletalMusclePercentage: asNumber(parsed.skeletalMusclePercentage),
+    skeletalMuscleKg: asNumber(parsed.skeletalMuscleKg),
+    musclePercentage: asNumber(parsed.musclePercentage),
+    muscleKg: asNumber(parsed.muscleKg),
+    waterPercentage: asNumber(parsed.waterPercentage),
+    waterKg: asNumber(parsed.waterKg),
+    visceralFatKg: asNumber(parsed.visceralFat),
     basalMetabolicRate: asNumber(parsed.basalMetabolicRate),
-    metabolicAge: asNumber(parsed.bodyAge),
+    ratings: {
+      weight: asStatus(parsed.weightStatus),
+      bmi: asStatus(parsed.bmiStatus),
+      fat: asStatus(parsed.fatStatus),
+      bodyFatWeight: asStatus(parsed.bodyFatWeightStatus),
+      skeletalMusclePercentage: asStatus(parsed.skeletalMusclePercentageStatus),
+      skeletalMuscleWeight: asStatus(parsed.skeletalMuscleWeightStatus),
+      musclePercentage: asStatus(parsed.musclePercentageStatus),
+      muscleWeight: asStatus(parsed.muscleWeightStatus),
+      waterPercentage: asStatus(parsed.waterPercentageStatus),
+      waterWeight: asStatus(parsed.waterWeightStatus),
+      visceralFat: asStatus(parsed.visceralFatStatus),
+      metabolism: asStatus(parsed.metabolismStatus),
+    },
   };
 }

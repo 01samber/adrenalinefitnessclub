@@ -376,6 +376,8 @@ model BodyMeasurement {
   proteinPercentage    Decimal?  @db.Decimal(5, 2)
   subcutaneousFatPercentage Decimal? @db.Decimal(5, 2)
   skeletalMusclePercentage  Decimal? @db.Decimal(5, 2)
+  skeletalMuscleKg     Decimal? @db.Decimal(6, 2)
+  okokRatings          Json?
   basalMetabolicRate   Int?
   metabolicAge         Int?
   chestCm              Decimal?  @db.Decimal(5, 2)

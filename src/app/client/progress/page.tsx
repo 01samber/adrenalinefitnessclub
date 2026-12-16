@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppleWatchProcedure } from "@/components/progress/AppleWatchProcedure";
+import { measurementToOkokValues, OkokDetails } from "@/components/progress/OkokDetails";
 import { AppShell } from "@/components/layout/AppShell";
 import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -10,6 +11,7 @@ import { HeroBand } from "@/components/ui/HeroBand";
 import { apiGet } from "@/lib/api-client";
 import { clientSidebarItems } from "@/lib/client-sidebar";
 import { formatClientCurrency } from "@/lib/client-utils";
+import type { OkokRatings } from "@/types/okok";
 import type { MembershipQuote } from "@/types/api";
 
 interface MeasurementRow {
@@ -18,15 +20,16 @@ interface MeasurementRow {
   weightKg: string;
   bmi: string | null;
   bodyFatPercentage: string | null;
-  musclePercentage: string | null;
-  waterPercentage: string | null;
-  boneMassKg: string | null;
-  visceralFatKg: string | null;
-  proteinPercentage: string | null;
-  subcutaneousFatPercentage: string | null;
+  bodyFatKg: string | null;
   skeletalMusclePercentage: string | null;
+  skeletalMuscleKg: string | null;
+  musclePercentage: string | null;
+  muscleKg: string | null;
+  waterPercentage: string | null;
+  waterLiters: string | null;
+  visceralFatKg: string | null;
   basalMetabolicRate: number | null;
-  metabolicAge: number | null;
+  okokRatings: OkokRatings | null;
   coachAssessment: string | null;
 }
 
@@ -42,22 +45,6 @@ interface ProgressPayload {
 
 function formatWhen(value: string) {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-}
-
-function readingParts(item: MeasurementRow) {
-  const parts = [`Weight ${item.weightKg} kg`];
-  if (item.bmi) parts.push(`BMI ${item.bmi}`);
-  if (item.bodyFatPercentage) parts.push(`Body fat ${item.bodyFatPercentage}%`);
-  if (item.musclePercentage) parts.push(`Muscle ${item.musclePercentage}%`);
-  if (item.skeletalMusclePercentage) parts.push(`Skeletal muscle ${item.skeletalMusclePercentage}%`);
-  if (item.waterPercentage) parts.push(`Water ${item.waterPercentage}%`);
-  if (item.boneMassKg) parts.push(`Bone ${item.boneMassKg} kg`);
-  if (item.visceralFatKg) parts.push(`Visceral fat ${item.visceralFatKg}`);
-  if (item.proteinPercentage) parts.push(`Protein ${item.proteinPercentage}%`);
-  if (item.subcutaneousFatPercentage) parts.push(`Subcutaneous fat ${item.subcutaneousFatPercentage}%`);
-  if (item.basalMetabolicRate) parts.push(`BMR ${item.basalMetabolicRate}`);
-  if (item.metabolicAge) parts.push(`Body age ${item.metabolicAge}`);
-  return parts.join(" · ");
 }
 
 function ClientProgressContent() {
@@ -98,8 +85,8 @@ function ClientProgressContent() {
         <div className="afc-page-stack space-y-6">
           <HeroBand
             kicker="Your record"
-            headline="Your OKOK readings, saved by Anwar."
-            detail="You can view every figure from the scale. Only Anwar imports the OKOK screenshot."
+            headline="Your OKOK details, saved by Anwar."
+            detail="You can view the same list OKOK shows: weight, BMI, fat, muscle, water, V-fat, and basal metabolism. Only Anwar imports the screenshot."
           />
           <AppleWatchProcedure procedure={data?.appleWatchProcedure ?? null} />
           {data?.membership ? (
@@ -111,12 +98,12 @@ function ClientProgressContent() {
           ) : null}
           <Card title="Saved readings" subtitle={loading ? "Loading…" : "Newest first"}>
             {data?.measurements.length ? (
-              <ul className="space-y-3 text-sm">
+              <ul className="space-y-6">
                 {data.measurements.map((item) => (
-                  <li key={item.id} className="border-t border-white/10 pt-3 first:border-t-0 first:pt-0">
-                    <p className="text-afc-white">{formatWhen(item.measuredAt)}</p>
-                    <p className="text-afc-light-grey">{readingParts(item)}</p>
-                    {item.coachAssessment ? <p className="text-afc-soft-grey">{item.coachAssessment}</p> : null}
+                  <li key={item.id}>
+                    <p className="mb-2 text-sm text-afc-white">{formatWhen(item.measuredAt)}</p>
+                    <OkokDetails values={measurementToOkokValues(item)} ratings={item.okokRatings} />
+                    {item.coachAssessment ? <p className="mt-2 text-sm text-afc-soft-grey">{item.coachAssessment}</p> : null}
                   </li>
                 ))}
               </ul>

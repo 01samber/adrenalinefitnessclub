@@ -4,6 +4,7 @@ import {
   idSchema,
   paginationQuerySchema,
 } from "@/server/validations/common.validation";
+import { okokFigureFields, okokRatingsSchema } from "@/server/validations/okok.validation";
 
 export const createMeasurementSchema = z.object({
   clientId: idSchema,
@@ -19,6 +20,11 @@ export const createMeasurementSchema = z.object({
   proteinPercentage: z.coerce.number().min(0).max(100).nullable().optional(),
   subcutaneousFatPercentage: z.coerce.number().min(0).max(100).nullable().optional(),
   skeletalMusclePercentage: z.coerce.number().min(0).max(100).nullable().optional(),
+  skeletalMuscleKg: z.coerce.number().positive().max(500).nullable().optional(),
+  bmi: z.coerce.number().positive().max(80).nullable().optional(),
+  bodyFatKg: z.coerce.number().positive().max(500).nullable().optional(),
+  waterKg: z.coerce.number().positive().max(500).nullable().optional(),
+  okokRatings: okokRatingsSchema.nullable().optional(),
   basalMetabolicRate: z.coerce.number().int().positive().nullable().optional(),
   metabolicAge: z.coerce.number().int().positive().nullable().optional(),
   chestCm: z.coerce.number().positive().nullable().optional(),
@@ -46,6 +52,11 @@ export const createOwnerClientMeasurementSchema = z
     proteinPercentage: z.coerce.number().min(0).max(100).optional(),
     subcutaneousFatPercentage: z.coerce.number().min(0).max(100).optional(),
     skeletalMusclePercentage: z.coerce.number().min(0).max(100).optional(),
+    skeletalMuscleKg: z.coerce.number().positive().max(500).optional(),
+    bmi: z.coerce.number().positive().max(80).optional(),
+    bodyFatKg: z.coerce.number().positive().max(500).optional(),
+    waterKg: z.coerce.number().positive().max(500).optional(),
+    okokRatings: okokRatingsSchema.optional(),
     basalMetabolicRate: z.coerce.number().int().positive().optional(),
     metabolicAge: z.coerce.number().int().positive().optional(),
     chestCm: optionalPositiveCircumference,
