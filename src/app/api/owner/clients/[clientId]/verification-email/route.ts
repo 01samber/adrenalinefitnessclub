@@ -29,11 +29,10 @@ export async function POST(
     }
 
     const delivery = await issueClientVerificationEmail(user);
-    if (!delivery.sent) {
-      throw new ValidationError(delivery.reason ?? "The verification email could not be sent.");
-    }
-
-    return successResponse({ emailSent: true });
+    return successResponse({
+      emailSent: delivery.sent,
+      emailMessage: delivery.reason,
+    });
   } catch (error) {
     return handleApiError(error);
   }

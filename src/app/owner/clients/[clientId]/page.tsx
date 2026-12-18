@@ -591,11 +591,19 @@ function ClientDetailContent() {
                   loading={sendingEmail}
                   onClick={() => {
                     setSendingEmail(true);
-                    setError("");
-                    void apiPost(`/api/owner/clients/${clientId}/verification-email`, {})
-                      .then(() => setAccessNotice(`Verification email sent to ${data.user.email}.`))
+                    void apiPost<{ emailSent: boolean; emailMessage: string | null }>(
+                      `/api/owner/clients/${clientId}/verification-email`,
+                      {},
+                    )
+                      .then((result) => {
+                        setAccessNotice(
+                          result.emailSent
+                            ? `Verification email sent to ${data.user.email}.`
+                            : result.emailMessage ?? "The verification email could not be sent.",
+                        );
+                      })
                       .catch((err: unknown) => {
-                        setError(err instanceof ApiClientError ? err.message : "Could not send the verification email.");
+                        setAccessNotice(err instanceof ApiClientError ? err.message : "Could not send the verification email.");
                       })
                       .finally(() => setSendingEmail(false));
                   }}
