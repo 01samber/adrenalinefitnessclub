@@ -89,7 +89,7 @@ function OwnerSessionsContent() {
         <div className="afc-page-stack space-y-6">
           <HeroBand
             kicker="Schedule"
-            headline="Every requested, approved, and completed session."
+            headline="The live gym timetable, with every athlete's name."
             detail={loading ? "Loading the book…" : `${data?.pagination.total ?? 0} sessions on file.`}
           />
           {error ? <p className="text-sm text-afc-red">{error}</p> : null}

@@ -52,7 +52,7 @@ function ClientSessionsContent() {
         <ErrorState message={error} onRetry={() => { setLoading(true); setReloadKey((key) => key + 1); }} />
       ) : (
         <div className="afc-page-stack space-y-6">
-          <HeroBand kicker="Schedule" headline="Your weekly training times." detail="Move a session when you need to. The count shows how many other athletes are already in the gym." />
+          <HeroBand kicker="Schedule" headline="The live gym timetable." detail="Every training time is on the board. You see how many athletes are there, and your own time is marked You." />
           <WeeklyScheduleBoard mode="client" />
           <Card title="One-off sessions">
             {loading ? <p className="text-sm text-afc-soft-grey">Loading sessions…</p> : items.length ? (

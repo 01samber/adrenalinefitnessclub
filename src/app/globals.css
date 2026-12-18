@@ -4830,3 +4830,98 @@ body {
     animation: none !important;
   }
 }
+
+.afc-live-board {
+  overflow-x: auto;
+}
+
+.afc-live-board__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--afc-green-neon);
+}
+
+.afc-live-board__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--afc-green-neon);
+  box-shadow: 0 0 8px var(--afc-green-glow);
+}
+
+.afc-live-board__table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0.35rem;
+}
+
+.afc-live-board__time,
+.afc-live-board__day {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--afc-muted);
+  text-align: center;
+}
+
+.afc-live-board__day--today {
+  color: var(--afc-gold-hot);
+}
+
+.afc-live-board__cell {
+  display: flex;
+  min-height: 3.25rem;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(5, 5, 5, 0.35);
+  padding: 0.35rem 0.45rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.afc-live-board__cell--busy {
+  border-color: rgba(240, 180, 41, 0.35);
+  background: rgba(240, 180, 41, 0.08);
+}
+
+.afc-live-board__cell--mine {
+  box-shadow: inset 0 0 0 1px var(--afc-gold);
+}
+
+.afc-live-board__cell--selected {
+  border-color: var(--afc-gold);
+}
+
+.afc-live-board__count {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--afc-gold-hot);
+}
+
+.afc-live-board__cell:not(.afc-live-board__cell--busy) .afc-live-board__count {
+  color: var(--afc-muted);
+}
+
+.afc-live-board__names {
+  margin-top: 0.1rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  color: var(--afc-silver);
+}
+
+.afc-live-board__detail {
+  margin-top: 1.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 1rem;
+}

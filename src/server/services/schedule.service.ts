@@ -1,6 +1,6 @@
 import { UserStatus } from "@prisma/client";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/api-errors";
-import { dayLabel, timeLabel } from "@/lib/weekly-schedule";
+import { SESSION_TIMES, WEEK_DAYS, dayLabel, timeLabel } from "@/lib/weekly-schedule";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/server/services/audit-log.service";
 import type { WeeklySlotInput } from "@/server/validations/schedule.validation";
@@ -159,4 +159,54 @@ export async function deleteWeeklySession(sessionId: string, actorUserId: string
   });
 
   return { id: session.id };
+}
+
+export async function listScheduleBoard(viewer: { role: "OWNER" | "CLIENT"; userId: string }) {
+  const rows = await prisma.weeklySession.findMany({
+    where: { client: { status: UserStatus.ACTIVE } },
+    include: { client: { select: { id: true, fullName: true } } },
+    orderBy: [{ dayOfWeek: "asc" }, { startMinutes: "asc" }, { client: { fullName: "asc" } }],
+  });
+
+  const grouped = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const key = `${row.dayOfWeek}:${row.startMinutes}`;
+    const people = grouped.get(key) ?? [];
+    people.push(row);
+    grouped.set(key, people);
+  }
+
+  const slots = WEEK_DAYS.flatMap((day) =>
+    SESSION_TIMES.map((time) => {
+      const people = grouped.get(`${day.value}:${time.value}`) ?? [];
+      const mine = people.find((person) => person.clientId === viewer.userId);
+      return {
+        dayOfWeek: day.value,
+        startMinutes: time.value,
+        count: people.length,
+        mine: Boolean(mine),
+        sessionId: mine?.id ?? null,
+        athletes:
+          viewer.role === "OWNER"
+            ? people.map((person) => ({
+                id: person.client.id,
+                fullName: person.client.fullName,
+                sessionId: person.id,
+              }))
+            : undefined,
+      };
+    }),
+  );
+
+  return {
+    timezone: "Asia/Beirut",
+    updatedAt: new Date().toISOString(),
+    today: new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Beirut",
+      weekday: "short",
+    }).format(new Date()),
+    days: WEEK_DAYS.map((day) => ({ value: day.value, label: day.label })),
+    times: SESSION_TIMES.map((time) => ({ value: time.value, label: time.label })),
+    slots,
+  };
 }
