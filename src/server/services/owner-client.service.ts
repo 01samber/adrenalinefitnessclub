@@ -534,11 +534,26 @@ export async function reactivateClient(clientId: string, actorUserId: string) {
   );
 }
 
-export async function softDeleteClient(clientId: string, actorUserId: string) {
-  return setClientStatus(
-    clientId,
-    UserStatus.DELETED,
-    actorUserId,
-    "client.deleted",
-  );
+export async function deleteClient(clientId: string, actorUserId: string) {
+  const client = await getClientUserOrThrow(clientId);
+
+  if (client.role !== UserRole.CLIENT) {
+    throw new ValidationError("Only an athlete can be deleted.");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.auditLog.deleteMany({ where: { actorUserId: clientId } });
+    await tx.user.delete({ where: { id: clientId } });
+    await tx.auditLog.create({
+      data: {
+        actorUserId,
+        action: "client.deleted",
+        entityType: "User",
+        entityId: clientId,
+        metadata: { fullName: client.fullName },
+      },
+    });
+  });
+
+  return { id: clientId, deleted: true as const };
 }

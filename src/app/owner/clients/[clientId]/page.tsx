@@ -621,7 +621,7 @@ function ClientDetailContent() {
                 variant="danger"
                 loading={deleting}
                 onClick={() => {
-                  if (!data || !window.confirm(`Delete ${data.user.fullName}? They will no longer be able to sign in.`)) {
+                  if (!data || !window.confirm(`Delete ${data.user.fullName}? This removes them from the club, including their schedule, payments, and progress.`)) {
                     return;
                   }
                   setDeleting(true);

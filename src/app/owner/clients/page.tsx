@@ -35,7 +35,6 @@ const STATUS_OPTIONS: { value: ClientListStatusFilter; label: string }[] = [
   { value: "ACTIVE", label: "Active" },
   { value: "FROZEN", label: "Frozen" },
   { value: "INACTIVE", label: "Inactive" },
-  { value: "DELETED", label: "Deleted" },
 ];
 
 function toApiStatus(status: ClientListStatusFilter): string | undefined {

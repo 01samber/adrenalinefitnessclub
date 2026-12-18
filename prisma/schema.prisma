@@ -244,7 +244,7 @@ model ClientProfile {
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
-  user         User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user         User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   assignedPlan Plan? @relation(fields: [assignedPlanId], references: [id], onDelete: SetNull)
 
   @@index([status])
@@ -288,7 +288,7 @@ model Subscription {
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
-  client   User              @relation("SubscriptionClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client   User              @relation("SubscriptionClient", fields: [clientId], references: [id], onDelete: Cascade)
   plan     Plan?             @relation("SubscriptionPlan", fields: [planId], references: [id], onDelete: Restrict)
   renewalPlan Plan?          @relation("SubscriptionRenewalPlan", fields: [renewalPlanId], references: [id], onDelete: SetNull)
   payments Payment[]
@@ -329,7 +329,7 @@ model Payment {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  client       User              @relation("PaymentClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client       User              @relation("PaymentClient", fields: [clientId], references: [id], onDelete: Cascade)
   subscription Subscription?     @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
   reminders    PaymentReminder[]
 
@@ -352,7 +352,7 @@ model PaymentReminder {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
-  client       User          @relation("PaymentReminderClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client       User          @relation("PaymentReminderClient", fields: [clientId], references: [id], onDelete: Cascade)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
   payment      Payment?      @relation(fields: [paymentId], references: [id], onDelete: SetNull)
 
@@ -396,7 +396,7 @@ model BodyMeasurement {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  client        User           @relation("BodyMeasurementClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client        User           @relation("BodyMeasurementClient", fields: [clientId], references: [id], onDelete: Cascade)
   progressNotes ProgressNote[]
 
   @@index([measuredAt])
@@ -417,7 +417,7 @@ model ProgressNote {
   updatedAt     DateTime         @updatedAt
 
   measurement BodyMeasurement? @relation(fields: [measurementId], references: [id], onDelete: SetNull)
-  client      User             @relation("ProgressNoteClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client      User             @relation("ProgressNoteClient", fields: [clientId], references: [id], onDelete: Cascade)
   owner       User             @relation("ProgressNoteOwner", fields: [ownerId], references: [id], onDelete: Restrict)
 
   @@index([clientId])
@@ -460,7 +460,7 @@ model ClientDiscount {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  client User @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  client User @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
   @@map("client_discounts")
 }
@@ -503,7 +503,7 @@ model WearableConnection {
   createdAt      DateTime                 @default(now())
   updatedAt      DateTime                 @updatedAt
 
-  client  User             @relation("WearableConnectionClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client  User             @relation("WearableConnectionClient", fields: [clientId], references: [id], onDelete: Cascade)
   metrics WearableMetric[]
 
   @@index([clientId])
@@ -523,7 +523,7 @@ model WearableMetric {
   rawPayload           Json?
   createdAt            DateTime           @default(now())
 
-  client             User                @relation("WearableMetricClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client             User                @relation("WearableMetricClient", fields: [clientId], references: [id], onDelete: Cascade)
   wearableConnection WearableConnection? @relation(fields: [wearableConnectionId], references: [id], onDelete: SetNull)
 
   @@index([clientId])
@@ -570,7 +570,7 @@ model Booking {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
-  client       User          @relation("BookingClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client       User          @relation("BookingClient", fields: [clientId], references: [id], onDelete: Cascade)
   owner        User          @relation("BookingOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   scheduleSlot ScheduleSlot? @relation(fields: [scheduleSlotId], references: [id], onDelete: SetNull)
   workoutSessions WorkoutSession[]
@@ -591,7 +591,7 @@ model WeeklySession {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  client User @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  client User @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
   @@index([clientId])
   @@index([dayOfWeek, startMinutes])
@@ -627,7 +627,7 @@ model WorkoutSession {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  client   User              @relation("WorkoutSessionClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client   User              @relation("WorkoutSessionClient", fields: [clientId], references: [id], onDelete: Cascade)
   owner    User              @relation("WorkoutSessionOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   booking  Booking?          @relation(fields: [bookingId], references: [id], onDelete: SetNull)
   category ExerciseCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -689,7 +689,7 @@ model Notification {
   createdAt DateTime           @default(now())
   readAt    DateTime?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
   @@map("notifications")

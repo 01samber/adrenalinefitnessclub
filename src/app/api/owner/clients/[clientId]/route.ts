@@ -2,8 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, successResponse } from "@/lib/api-response";
 import { requireOwner } from "@/server/auth/require-owner";
 import {
+  deleteClient,
   getClientById,
-  softDeleteClient,
   updateClient,
 } from "@/server/services/owner-client.service";
 import { validate } from "@/server/validations/common.validation";
@@ -44,7 +44,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     const owner = await requireOwner();
     const { clientId } = await context.params;
     validate(idSchema, clientId);
-    const data = await softDeleteClient(clientId, owner.id);
+    const data = await deleteClient(clientId, owner.id);
     return successResponse(data);
   } catch (error) {
     return handleApiError(error);
