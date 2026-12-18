@@ -94,10 +94,13 @@ html {
   max-width: 100%;
   overflow-x: hidden;
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   max-width: 100%;
   background: var(--background);
   color: var(--afc-light-grey);
@@ -4924,4 +4927,242 @@ body {
   margin-top: 1.25rem;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   padding-top: 1rem;
+}
+
+.afc-live-board__next {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid rgba(240, 180, 41, 0.35);
+  border-radius: 0.9rem;
+  background: rgba(240, 180, 41, 0.08);
+}
+
+.afc-live-board__next-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--afc-gold);
+}
+
+.afc-live-board__next-when {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--afc-white);
+}
+
+.afc-live-board__next-left {
+  margin: 0;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--afc-gold-hot);
+  font-variant-numeric: tabular-nums;
+}
+
+.afc-live-board__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.afc-live-board--phone {
+  display: none;
+}
+
+.afc-live-board__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.afc-live-board__daychip {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(5, 5, 5, 0.35);
+  color: var(--afc-silver);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.afc-live-board__daychip--active {
+  border-color: var(--afc-gold);
+  background: rgba(240, 180, 41, 0.14);
+  color: var(--afc-gold-hot);
+}
+
+.afc-live-board__agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.afc-live-board__agenda-row {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(5, 5, 5, 0.35);
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.afc-live-board__agenda-time {
+  width: 3.4rem;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--afc-white);
+}
+
+.afc-live-board__agenda-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.afc-next-appointment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--afc-border-grey);
+  background: rgba(8, 9, 12, 0.96);
+  padding: 0.65rem 0.85rem;
+  padding-left: max(0.85rem, env(safe-area-inset-left));
+  padding-right: max(0.85rem, env(safe-area-inset-right));
+}
+
+.afc-next-appointment__copy {
+  min-width: 0;
+}
+
+.afc-next-appointment__kicker {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--afc-gold);
+}
+
+.afc-next-appointment__when {
+  margin: 0.1rem 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--afc-white);
+}
+
+.afc-next-appointment__who {
+  margin: 0.1rem 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--afc-muted);
+}
+
+.afc-next-appointment__left {
+  margin: 0;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--afc-gold-hot);
+  font-variant-numeric: tabular-nums;
+}
+
+.afc-shell,
+.afc-login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.afc-topbar {
+  padding-top: env(safe-area-inset-top);
+}
+
+.afc-main {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 767px) {
+  .afc-live-board--week {
+    display: none;
+  }
+
+  .afc-live-board--phone {
+    display: block;
+  }
+
+  .afc-live-board__next {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .afc-live-board__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .afc-live-board__actions button {
+    width: 100%;
+  }
+
+  .afc-select-trigger__value,
+  .afc-select-trigger {
+    font-size: 1rem;
+  }
+
+  .afc-hero-band__inner {
+    padding: 1rem 1rem 1rem 1.15rem;
+  }
+
+}
+
+@media (min-width: 640px) {
+  .afc-next-appointment {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+
+@media (min-width: 1024px) {
+  .afc-next-appointment {
+    padding-left: max(2rem, env(safe-area-inset-left));
+    padding-right: max(2rem, env(safe-area-inset-right));
+  }
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
 }

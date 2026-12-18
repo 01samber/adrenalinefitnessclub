@@ -89,6 +89,7 @@ export function Select({
     if (!trigger) return;
 
     const rect = trigger.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
     const maxHeight = Math.min(
       MENU_MAX_HEIGHT_PX,
       Math.floor(window.innerHeight * 0.45),
@@ -96,12 +97,14 @@ export function Select({
     const spaceBelow = window.innerHeight - rect.bottom - MENU_GAP_PX;
     const spaceAbove = rect.top - MENU_GAP_PX;
     const openAbove = spaceBelow < maxHeight && spaceAbove > spaceBelow;
+    const width = Math.min(rect.width, viewportWidth - 16);
+    const left = Math.min(Math.max(8, rect.left), viewportWidth - width - 8);
 
     setMenuPlacement(openAbove ? "top" : "bottom");
     setMenuStyle({
       position: "fixed",
-      left: rect.left,
-      width: rect.width,
+      left,
+      width,
       maxHeight,
       zIndex: 9999,
       ...(openAbove
@@ -144,7 +147,7 @@ export function Select({
   useEffect(() => {
     if (!open) return;
 
-    function handlePointerDown(event: MouseEvent) {
+    function handlePointerDown(event: Event) {
       const target = event.target as Node;
       if (
         rootRef.current?.contains(target) ||
@@ -163,10 +166,12 @@ export function Select({
     }
 
     document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
     document.addEventListener("keydown", handleEscape);
 
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
     };
   }, [closeMenu, open]);

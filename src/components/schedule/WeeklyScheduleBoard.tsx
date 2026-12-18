@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
 import { ApiClientError, apiDelete, apiGet, apiPatch } from "@/lib/api-client";
+import { formatRemaining } from "@/lib/gym-clock";
 import { SESSION_TIMES, WEEK_DAYS, occupancyText } from "@/lib/weekly-schedule";
 
 const REFRESH_MS = 15000;
@@ -24,12 +25,24 @@ interface BoardSlot {
   athletes?: BoardAthlete[];
 }
 
+interface NextAppointment {
+  status: "now" | "upcoming";
+  startsAt: string;
+  endsAt: string;
+  dayLabel: string;
+  timeLabel: string;
+  count: number;
+  athletes?: BoardAthlete[];
+}
+
 interface ScheduleBoard {
   updatedAt: string;
   today: string;
+  todayDayOfWeek: number;
   days: { value: number; label: string }[];
   times: { value: number; label: string }[];
   slots: BoardSlot[];
+  nextAppointment: NextAppointment | null;
 }
 
 interface Draft {
@@ -66,6 +79,8 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busyId, setBusyId] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [phoneDay, setPhoneDay] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     const path = mode === "owner" ? "/api/owner/schedule/board" : "/api/client/schedule/board";
@@ -95,12 +110,20 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
         void load().catch(() => undefined);
       }
     }, REFRESH_MS);
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
 
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.clearInterval(tick);
     };
   }, [load, reloadKey]);
+
+  useEffect(() => {
+    if (board?.todayDayOfWeek && phoneDay === 0) {
+      setPhoneDay(board.todayDayOfWeek);
+    }
+  }, [board, phoneDay]);
 
   const byKey = useMemo(() => {
     const map = new Map<string, BoardSlot>();
@@ -111,6 +134,11 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
   }, [board]);
 
   const selectedSlot = selected ? byKey.get(selected) : undefined;
+  const activePhoneDay = phoneDay || board?.todayDayOfWeek || 1;
+  const next = board?.nextAppointment ?? null;
+  const nextLeft = next
+    ? Math.max(0, new Date(next.status === "now" ? next.endsAt : next.startsAt).getTime() - now)
+    : 0;
 
   function openSlot(slot: BoardSlot) {
     const key = slotKey(slot.dayOfWeek, slot.startMinutes);
@@ -182,10 +210,29 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
       }
     >
       {error ? <p className="mb-3 text-sm text-red-300">{error}</p> : null}
+      {next ? (
+        <div className="afc-live-board__next">
+          <div>
+            <p className="afc-live-board__next-kicker">
+              {next.status === "now" ? "Time left in this appointment" : "Time left until the next appointment"}
+            </p>
+            <p className="afc-live-board__next-when">
+              {next.dayLabel} {next.timeLabel}
+              {mode === "owner" && next.athletes?.length
+                ? ` · ${next.athletes.map((athlete) => athlete.fullName).join(", ")}`
+                : ""}
+            </p>
+          </div>
+          <p className="afc-live-board__next-left">{formatRemaining(nextLeft)}</p>
+        </div>
+      ) : board ? (
+        <p className="mb-3 text-sm text-afc-soft-grey">No upcoming appointment is booked.</p>
+      ) : null}
       {loading && !board ? (
         <p className="text-sm text-afc-soft-grey">Loading the live schedule…</p>
       ) : (
-        <div className="afc-live-board">
+        <>
+        <div className="afc-live-board afc-live-board--week">
           <table className="afc-live-board__table">
             <thead>
               <tr>
@@ -243,6 +290,61 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
             </tbody>
           </table>
         </div>
+        <div className="afc-live-board afc-live-board--phone">
+          <div className="afc-live-board__days" role="tablist" aria-label="Day of the week">
+            {board?.days.map((day) => (
+              <button
+                key={day.value}
+                type="button"
+                role="tab"
+                aria-selected={activePhoneDay === day.value}
+                className={
+                  activePhoneDay === day.value
+                    ? "afc-live-board__daychip afc-live-board__daychip--active"
+                    : "afc-live-board__daychip"
+                }
+                onClick={() => setPhoneDay(day.value)}
+              >
+                {day.label.slice(0, 3)}
+              </button>
+            ))}
+          </div>
+          <ul className="afc-live-board__agenda">
+            {board?.times.map((time) => {
+              const slot = byKey.get(slotKey(activePhoneDay, time.value));
+              const count = slot?.count ?? 0;
+              const key = slotKey(activePhoneDay, time.value);
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    className={[
+                      "afc-live-board__agenda-row",
+                      count > 0 ? "afc-live-board__cell--busy" : "",
+                      slot?.mine ? "afc-live-board__cell--mine" : "",
+                      selected === key ? "afc-live-board__cell--selected" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    onClick={() => slot && openSlot(slot)}
+                  >
+                    <span className="afc-live-board__agenda-time">{time.label}</span>
+                    <span className="afc-live-board__agenda-copy">
+                      <span className="afc-live-board__count">{count === 0 ? "Free" : `${count} booked`}</span>
+                      {mode === "owner" && count > 0 ? (
+                        <span className="afc-live-board__names">{namesPreview(slot?.athletes)}</span>
+                      ) : null}
+                      {mode === "client" && slot?.mine ? (
+                        <span className="afc-live-board__names">You</span>
+                      ) : null}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        </>
       )}
 
       {selectedSlot ? (
@@ -304,14 +406,14 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
                         )
                       }
                     />
-                    <div className="flex items-end gap-2">
-                      <Button type="button" size="sm" disabled={busyId === draft.sessionId} onClick={() => void save(draft)}>
+                    <div className="afc-live-board__actions">
+                      <Button type="button" size="md" disabled={busyId === draft.sessionId} onClick={() => void save(draft)}>
                         Reschedule
                       </Button>
                       {mode === "owner" ? (
                         <Button
                           type="button"
-                          size="sm"
+                          size="md"
                           variant="danger"
                           disabled={busyId === draft.sessionId}
                           onClick={() => void remove(draft)}
