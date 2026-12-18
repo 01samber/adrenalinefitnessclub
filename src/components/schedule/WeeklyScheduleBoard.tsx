@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Select } from "@/components/ui/Select";
 import { ApiClientError, apiDelete, apiGet, apiPatch } from "@/lib/api-client";
 import { SESSION_TIMES, WEEK_DAYS, occupancyText } from "@/lib/weekly-schedule";
 
@@ -183,36 +184,28 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
                 <p className="mb-2 text-sm font-semibold text-afc-white">{draft.athleteName}</p>
               ) : null}
               <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-                <label className="text-xs font-semibold uppercase tracking-wide text-afc-muted">
-                  Day
-                  <select
-                    className="mt-1 w-full rounded-lg border border-afc-border bg-afc-black px-3 py-2 text-sm text-afc-white"
-                    value={draft.dayOfWeek}
-                    onChange={(event) => updateDraft(draft.id, { dayOfWeek: Number(event.target.value) })}
-                  >
-                    {WEEK_DAYS.map((day) => (
-                      <option key={day.value} value={day.value}>
-                        {day.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-xs font-semibold uppercase tracking-wide text-afc-muted">
-                  Time
-                  <select
-                    className="mt-1 w-full rounded-lg border border-afc-border bg-afc-black px-3 py-2 text-sm text-afc-white"
-                    value={draft.startMinutes}
-                    onChange={(event) =>
-                      updateDraft(draft.id, { startMinutes: Number(event.target.value) })
-                    }
-                  >
-                    {SESSION_TIMES.map((time) => (
-                      <option key={time.value} value={time.value}>
-                        {time.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <Select
+                  id={`week-day-${draft.id}`}
+                  label="Day"
+                  value={String(draft.dayOfWeek)}
+                  usePlaceholderOption={false}
+                  options={WEEK_DAYS.map((day) => ({
+                    value: String(day.value),
+                    label: day.label,
+                  }))}
+                  onChange={(next) => updateDraft(draft.id, { dayOfWeek: Number(next) })}
+                />
+                <Select
+                  id={`week-time-${draft.id}`}
+                  label="Time"
+                  value={String(draft.startMinutes)}
+                  usePlaceholderOption={false}
+                  options={SESSION_TIMES.map((time) => ({
+                    value: String(time.value),
+                    label: time.label,
+                  }))}
+                  onChange={(next) => updateDraft(draft.id, { startMinutes: Number(next) })}
+                />
                 <div className="flex items-end gap-2">
                   <Button
                     type="button"

@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { HeroBand } from "@/components/ui/HeroBand";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { ApiClientError, apiDelete, apiGet, apiPost, apiPostForm, apiPut } from "@/lib/api-client";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import {
@@ -246,23 +247,22 @@ function OwnerProgressContent() {
             detail="Only you can import. Athletes can view the saved reading. The list matches the OKOK Details screen: weight, BMI, fat, muscle, water, V-fat, and basal metabolism, with the status under each number."
           />
           <AppleWatchProcedure procedure={progress?.appleWatchProcedure ?? null} />
-          <label className="flex max-w-md flex-col gap-2 text-sm font-medium text-afc-light-grey">
-            Athlete
-            <select
-              className="min-h-[48px] rounded-lg border border-afc-border-grey bg-afc-black/50 px-4 text-afc-white"
+          <div className="max-w-md">
+            <Select
+              id="progress-athlete"
+              label="Athlete"
               value={clientId}
-              onChange={(event) => {
+              usePlaceholderOption={false}
+              options={athletes.map((athlete) => ({
+                value: athlete.id,
+                label: athlete.fullName,
+              }))}
+              onChange={(next) => {
                 setLoading(true);
-                setClientId(event.target.value);
+                setClientId(next);
               }}
-            >
-              {athletes.map((athlete) => (
-                <option key={athlete.id} value={athlete.id}>
-                  {athlete.fullName}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
           {error ? <p className="text-sm text-afc-red">{error}</p> : null}
           {notice ? <p className="text-sm text-afc-green">{notice}</p> : null}
           {clientId ? (
@@ -307,17 +307,17 @@ function OwnerProgressContent() {
                   <p className="mb-4 text-sm text-afc-soft-grey">This athlete has no active membership yet. The discount is stored and will apply when they do.</p>
                 )}
                 <form className="grid gap-3" onSubmit={saveDiscount}>
-                  <label className="flex flex-col gap-2 text-sm font-medium text-afc-light-grey">
-                    Discount type
-                    <select
-                      className="min-h-[48px] rounded-lg border border-afc-border-grey bg-afc-black/50 px-4 text-afc-white"
-                      value={discountType}
-                      onChange={(event) => setDiscountType(event.target.value as "PERCENT" | "FIXED")}
-                    >
-                      <option value="PERCENT">Percent</option>
-                      <option value="FIXED">Fixed amount</option>
-                    </select>
-                  </label>
+                  <Select
+                    id="progress-discount-type"
+                    label="Discount type"
+                    value={discountType}
+                    usePlaceholderOption={false}
+                    options={[
+                      { value: "PERCENT", label: "Percent" },
+                      { value: "FIXED", label: "Fixed amount" },
+                    ]}
+                    onChange={(next) => setDiscountType(next as "PERCENT" | "FIXED")}
+                  />
                   <Input label="Value" type="number" step="0.01" value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} required />
                   <Input label="Note" value={discountNote} onChange={(event) => setDiscountNote(event.target.value)} />
                   <div className="flex flex-wrap gap-2">

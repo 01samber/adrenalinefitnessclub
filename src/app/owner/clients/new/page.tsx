@@ -594,50 +594,44 @@ function CreateClientContent() {
                     ) : null}
                     {values.sessions.map((session, index) => (
                       <div key={`${index}-${session.dayOfWeek}`} className="grid gap-3 sm:grid-cols-2">
-                        <label className="text-xs font-semibold uppercase tracking-wide text-afc-muted">
-                          Day
-                          <select
-                            className="mt-1 w-full rounded-lg border border-afc-border bg-afc-black px-3 py-2 text-sm text-afc-white"
-                            value={session.dayOfWeek}
-                            onChange={(event) => {
-                              const dayOfWeek = Number(event.target.value);
-                              setValues((current) => ({
-                                ...current,
-                                sessions: current.sessions.map((item, itemIndex) =>
-                                  itemIndex === index ? { ...item, dayOfWeek } : item,
-                                ),
-                              }));
-                            }}
-                          >
-                            {WEEK_DAYS.map((day) => (
-                              <option key={day.value} value={day.value}>
-                                {day.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="text-xs font-semibold uppercase tracking-wide text-afc-muted">
-                          Time
-                          <select
-                            className="mt-1 w-full rounded-lg border border-afc-border bg-afc-black px-3 py-2 text-sm text-afc-white"
-                            value={session.startMinutes}
-                            onChange={(event) => {
-                              const startMinutes = Number(event.target.value);
-                              setValues((current) => ({
-                                ...current,
-                                sessions: current.sessions.map((item, itemIndex) =>
-                                  itemIndex === index ? { ...item, startMinutes } : item,
-                                ),
-                              }));
-                            }}
-                          >
-                            {SESSION_TIMES.map((time) => (
-                              <option key={time.value} value={time.value}>
-                                {time.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                        <Select
+                          id={`new-athlete-day-${index}`}
+                          label="Day"
+                          value={String(session.dayOfWeek)}
+                          usePlaceholderOption={false}
+                          options={WEEK_DAYS.map((day) => ({
+                            value: String(day.value),
+                            label: day.label,
+                          }))}
+                          onChange={(next) => {
+                            const dayOfWeek = Number(next);
+                            setValues((current) => ({
+                              ...current,
+                              sessions: current.sessions.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, dayOfWeek } : item,
+                              ),
+                            }));
+                          }}
+                        />
+                        <Select
+                          id={`new-athlete-time-${index}`}
+                          label="Time"
+                          value={String(session.startMinutes)}
+                          usePlaceholderOption={false}
+                          options={SESSION_TIMES.map((time) => ({
+                            value: String(time.value),
+                            label: time.label,
+                          }))}
+                          onChange={(next) => {
+                            const startMinutes = Number(next);
+                            setValues((current) => ({
+                              ...current,
+                              sessions: current.sessions.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, startMinutes } : item,
+                              ),
+                            }));
+                          }}
+                        />
                         <div className="sm:col-span-2">
                           <SlotCrowd dayOfWeek={session.dayOfWeek} startMinutes={session.startMinutes} />
                         </div>
