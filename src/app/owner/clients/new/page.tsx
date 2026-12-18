@@ -180,13 +180,13 @@ function CreateClientContent() {
       );
 
       setSuccessMessage(
-        result.subscription
-          ? "Athlete profile created successfully. Membership plan assigned successfully."
-          : "Athlete profile created successfully.",
+        result.emailSent
+          ? `Verification email sent to ${values.email.trim().toLowerCase()}. Their first password is 1234.`
+          : "Athlete saved. The verification email was not sent yet.",
       );
 
       if (result.client?.id) {
-        router.push(`/owner/clients/${result.client.id}`);
+        router.push(`/owner/clients/${result.client.id}?access=${result.emailSent ? "sent" : "unsent"}`);
         return;
       }
 
@@ -335,21 +335,9 @@ function CreateClientContent() {
                 required
                 autoComplete="tel"
               />
-              <div className="sm:col-span-2">
-                <Input
-                  label="Temporary password"
-                  type="password"
-                  value={values.temporaryPassword}
-                  onChange={(event) =>
-                    updateField("temporaryPassword", event.target.value)
-                  }
-                  placeholder="Minimum 4 characters"
-                  error={fieldErrors.temporaryPassword}
-                  hint="Temporary access credentials can be changed later when password management is added."
-                  required
-                  autoComplete="new-password"
-                />
-              </div>
+              <p className="sm:col-span-2 text-sm text-afc-light-grey">
+                Use the athlete’s real email. Saving this profile sends a verification message to that address. The first time they sign in, the password is 1234. After that they choose their own password.
+              </p>
             </OnboardingSection>
 
             <OnboardingSection

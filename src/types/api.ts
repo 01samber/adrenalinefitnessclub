@@ -358,6 +358,8 @@ export interface CreateClientResponse {
       "id" | "name" | "sessionsPerWeek" | "monthlyPrice" | "currency"
     >;
   } | null;
+  emailSent: boolean;
+  emailMessage: string | null;
 }
 
 export interface UpdateClientInput {
@@ -402,6 +404,8 @@ export interface SafeUser {
   phoneNumber: string | null;
   role: string;
   status: string;
+  mustChangePassword?: boolean;
+  emailVerifiedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string | null;

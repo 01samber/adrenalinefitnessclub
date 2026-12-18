@@ -21,7 +21,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { MacroCompositionRing } from "@/components/ui/MacroCompositionRing";
 import { PlayerCard } from "@/components/ui/PlayerCard";
 import { StatCard } from "@/components/ui/StatCard";
-import { ApiClientError, apiGet } from "@/lib/api-client";
+import { ApiClientError, apiGet, apiPost } from "@/lib/api-client";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import type {
   ClientBooking,
@@ -386,6 +386,17 @@ function ClientDetailContent() {
   const [measurementFormKey, setMeasurementFormKey] = useState(0);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editFormKey, setEditFormKey] = useState(0);
+  const [accessNotice, setAccessNotice] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  useEffect(() => {
+    const access = new URLSearchParams(window.location.search).get("access");
+    if (access === "sent") {
+      setAccessNotice("Verification email sent. Their first password is 1234. After they verify, they choose their own password.");
+    } else if (access === "unsent") {
+      setAccessNotice("The athlete was saved. The verification email was not sent. Add the email sender, then send it again.");
+    }
+  }, []);
 
   useEffect(() => {
     if (!clientId) return;
@@ -569,6 +580,30 @@ function ClientDetailContent() {
               }
             />
 
+            {accessNotice ? <p className="text-sm text-afc-light-grey">{accessNotice}</p> : null}
+            {data.user.emailVerifiedAt ? null : (
+              <Card title="Email verification" subtitle={data.user.email}>
+                <p className="mb-4 text-sm text-afc-light-grey">
+                  This athlete still needs to open the verification email. Their first sign-in password is 1234.
+                </p>
+                <Button
+                  type="button"
+                  loading={sendingEmail}
+                  onClick={() => {
+                    setSendingEmail(true);
+                    setError("");
+                    void apiPost(`/api/owner/clients/${clientId}/verification-email`, {})
+                      .then(() => setAccessNotice(`Verification email sent to ${data.user.email}.`))
+                      .catch((err: unknown) => {
+                        setError(err instanceof ApiClientError ? err.message : "Could not send the verification email.");
+                      })
+                      .finally(() => setSendingEmail(false));
+                  }}
+                >
+                  Send verification email
+                </Button>
+              </Card>
+            )}
             <PlayerCard
               name={data.user.fullName}
               subtitle={data.user.email}

@@ -20,6 +20,8 @@ async function main() {
       updatedAt: true,
       lastLoginAt: true,
       passwordHash: true,
+      mustChangePassword: true,
+      emailVerifiedAt: true,
       clientProfile: {
         select: {
           id: true,

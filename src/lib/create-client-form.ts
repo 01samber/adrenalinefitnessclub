@@ -81,8 +81,7 @@ function isAccountStepComplete(values: CreateClientFormValues) {
   return Boolean(
     values.fullName.trim() &&
       values.email.trim() &&
-      values.phoneNumber.trim() &&
-      values.temporaryPassword.length >= 4,
+      values.phoneNumber.trim(),
   );
 }
 
@@ -241,12 +240,6 @@ export function validateCreateClientForm(
     errors.phoneNumber = "Phone number must be at least 5 characters.";
   }
 
-  if (!values.temporaryPassword) {
-    errors.temporaryPassword = "Temporary password is required.";
-  } else if (values.temporaryPassword.length < 4) {
-    errors.temporaryPassword = "Password must be at least 4 characters.";
-  }
-
   if (!values.dateOfBirth) {
     errors.dateOfBirth = "Date of birth is required.";
   }
@@ -300,7 +293,7 @@ export function toCreateClientPayload(values: CreateClientFormValues) {
     fullName: values.fullName.trim(),
     email: values.email.trim().toLowerCase(),
     phoneNumber: values.phoneNumber.trim(),
-    temporaryPassword: values.temporaryPassword,
+    temporaryPassword: "1234",
     dateOfBirth: values.dateOfBirth,
     gender: values.gender as GenderOption,
     heightCm: Number(values.heightCm),

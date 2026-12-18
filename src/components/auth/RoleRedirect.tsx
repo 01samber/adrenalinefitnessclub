@@ -23,7 +23,7 @@ export function RoleRedirect() {
     }
 
     if (session.user.role === "CLIENT") {
-      router.replace("/client/dashboard");
+      router.replace(session.user.mustChangePassword ? "/client/set-password" : "/client/dashboard");
       return;
     }
 

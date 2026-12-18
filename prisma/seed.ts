@@ -175,6 +175,8 @@ async function main() {
       passwordHash: clientHash,
       role: UserRole.CLIENT,
       status: UserStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
+      mustChangePassword: false,
     },
     create: {
       fullName: "Test Client",
@@ -183,6 +185,8 @@ async function main() {
       passwordHash: clientHash,
       role: UserRole.CLIENT,
       status: UserStatus.ACTIVE,
+      emailVerifiedAt: new Date(),
+      mustChangePassword: false,
     },
   });
 

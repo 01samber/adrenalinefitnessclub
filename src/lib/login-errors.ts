@@ -4,12 +4,20 @@ export const MEMBERSHIP_PAYMENT_MESSAGE =
 export const FROZEN_LOGIN_MESSAGE =
   "Your account is frozen. Please contact the coach or gym owner.";
 
+export const EMAIL_VERIFICATION_MESSAGE =
+  "Verify your email before signing in. Open the message sent to your email.";
+
 export const INVALID_CREDENTIALS_MESSAGE =
   "Invalid email or password. Please try again.";
 
 const MEMBERSHIP_SIGNALS = [
   "kindly pay for the membership",
   "pay for the membership in order to get access",
+];
+
+const EMAIL_VERIFICATION_SIGNALS = [
+  "verify your email",
+  "open the message sent to your email",
 ];
 
 const FROZEN_SIGNALS = [
@@ -92,6 +100,10 @@ export function resolveLoginErrorMessage(result: {
 
   if (isFrozenLoginError(result)) {
     return FROZEN_LOGIN_MESSAGE;
+  }
+
+  if (EMAIL_VERIFICATION_SIGNALS.some((signal) => collectLoginErrorText(result).includes(signal))) {
+    return EMAIL_VERIFICATION_MESSAGE;
   }
 
   return INVALID_CREDENTIALS_MESSAGE;

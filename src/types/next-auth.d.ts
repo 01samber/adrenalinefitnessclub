@@ -7,6 +7,7 @@ declare module "next-auth" {
       id: string;
       role: UserRole;
       status: UserStatus;
+      mustChangePassword?: boolean;
     } & DefaultSession["user"];
   }
 
@@ -14,6 +15,7 @@ declare module "next-auth" {
     id: string;
     role: UserRole;
     status: UserStatus;
+    mustChangePassword?: boolean;
   }
 }
 
@@ -22,6 +24,7 @@ declare module "next-auth/jwt" {
     id: string;
     role: UserRole;
     status: UserStatus;
+    mustChangePassword?: boolean;
   }
 }
 
@@ -30,5 +33,6 @@ export interface SessionUser {
   email: string;
   role: UserRole;
   status: UserStatus;
+  mustChangePassword?: boolean;
   name?: string | null;
 }

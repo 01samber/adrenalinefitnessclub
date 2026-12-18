@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { LoadingState } from "@/components/ui/LoadingState";
 
@@ -13,6 +13,9 @@ interface AuthGuardProps {
 export function AuthGuard({ requiredRole, children }: AuthGuardProps) {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const pathname = usePathname();
+  const needsPassword = session?.user.role === "CLIENT" && Boolean(session.user.mustChangePassword);
+  const onPasswordPage = pathname === "/client/set-password";
 
   useEffect(() => {
     if (status === "loading") return;
@@ -22,10 +25,15 @@ export function AuthGuard({ requiredRole, children }: AuthGuardProps) {
       return;
     }
 
+    if (needsPassword && !onPasswordPage) {
+      router.replace("/client/set-password");
+      return;
+    }
+
     if (requiredRole && session.user.role !== requiredRole) {
       router.replace("/unauthorized");
     }
-  }, [session, status, requiredRole, router]);
+  }, [session, status, requiredRole, router, needsPassword, onPasswordPage]);
 
   if (status === "loading") {
     return <LoadingState fullScreen message="Verifying session..." />;
@@ -33,6 +41,10 @@ export function AuthGuard({ requiredRole, children }: AuthGuardProps) {
 
   if (!session?.user) {
     return <LoadingState fullScreen message="Redirecting to login..." />;
+  }
+
+  if (needsPassword && !onPasswordPage) {
+    return <LoadingState fullScreen message="Choose your password..." />;
   }
 
   if (requiredRole && session.user.role !== requiredRole) {

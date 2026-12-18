@@ -90,7 +90,7 @@ export default function LoginPage() {
       }
 
       if (session.user.role === "CLIENT") {
-        router.push("/client/dashboard");
+        router.push(session.user.mustChangePassword ? "/client/set-password" : "/client/dashboard");
         return;
       }
 

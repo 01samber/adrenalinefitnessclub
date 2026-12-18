@@ -8,6 +8,10 @@ import {
 } from "@prisma/client";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/api-errors";
 import { hashPassword } from "@/lib/password";
+import {
+  FIRST_LOGIN_PASSWORD,
+  issueClientVerificationEmail,
+} from "@/server/services/client-access.service";
 import prisma from "@/lib/prisma";
 import {
   toSafeSubscriptionWithPlan,
@@ -225,7 +229,7 @@ export async function createClient(input: CreateClientInput, actorUserId: string
     throw new ConflictError("Email already in use");
   }
 
-  const passwordHash = await hashPassword(input.temporaryPassword);
+  const passwordHash = await hashPassword(FIRST_LOGIN_PASSWORD);
   const startDate = toDateOnly(input.joinDate);
 
   const result = await prisma.$transaction(async (tx) => {
@@ -241,6 +245,8 @@ export async function createClient(input: CreateClientInput, actorUserId: string
         passwordHash,
         role: UserRole.CLIENT,
         status: UserStatus.ACTIVE,
+        mustChangePassword: true,
+        emailVerifiedAt: null,
       },
     });
 
@@ -312,10 +318,23 @@ export async function createClient(input: CreateClientInput, actorUserId: string
     return { user, profile, subscription };
   });
 
+  let emailSent = false;
+  let emailMessage: string | null = null;
+  try {
+    const delivery = await issueClientVerificationEmail(result.user);
+    emailSent = delivery.sent;
+    emailMessage = delivery.reason;
+  } catch (error) {
+    console.error("[email] verification send failed", error);
+    emailMessage = "The verification email could not be sent. Send it again from the athlete profile.";
+  }
+
   return {
     client: toSafeUser(result.user),
     profile: result.profile,
     subscription: result.subscription,
+    emailSent,
+    emailMessage,
   };
 }
 

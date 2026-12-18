@@ -79,6 +79,12 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
+        if (user.role === "CLIENT" && user.mustChangePassword && !user.emailVerifiedAt) {
+          throw new Error(
+            "Verify your email before signing in. Open the message sent to your email.",
+          );
+        }
+
         if (user.role === "CLIENT") {
           const access = await syncClientMembership(user.id);
 
@@ -98,16 +104,22 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           role: user.role,
           status: user.status,
+          mustChangePassword: user.mustChangePassword,
         };
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
         token.status = user.status;
+        token.mustChangePassword = Boolean(user.mustChangePassword);
+      }
+
+      if (trigger === "update" && session && "mustChangePassword" in session) {
+        token.mustChangePassword = Boolean(session.mustChangePassword);
       }
 
       return token;
@@ -117,6 +129,7 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id as string;
         session.user.role = token.role;
         session.user.status = token.status;
+        session.user.mustChangePassword = Boolean(token.mustChangePassword);
       }
 
       return session;
