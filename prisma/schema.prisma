@@ -196,6 +196,7 @@ model User {
   clientDiscount   ClientDiscount?
   clientBookings   Booking[]        @relation("BookingClient")
   clientWorkoutSessions WorkoutSession[] @relation("WorkoutSessionClient")
+  weeklySessions   WeeklySession[]
   notifications    Notification[]
   auditLogs        AuditLog[]       @relation("AuditLogActor")
 
@@ -237,6 +238,7 @@ model ClientProfile {
   activityLevel         ActivityLevel
   joinDate              DateTime      @db.Date
   coachNotes            String?
+  unpaidAccessUntil     DateTime?     @db.Date
   assignedPlanId        String?
   status                ClientStatus  @default(ACTIVE)
   createdAt             DateTime      @default(now())
@@ -577,6 +579,23 @@ model Booking {
   @@index([startTime])
   @@index([clientId])
   @@map("bookings")
+}
+
+/// Repeating weekly training time. Occupancy is counted by day and start time.
+model WeeklySession {
+  id               String   @id @default(cuid())
+  clientId         String
+  dayOfWeek        Int
+  startMinutes     Int
+  durationMinutes  Int      @default(60)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  client User @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  @@index([clientId])
+  @@index([dayOfWeek, startMinutes])
+  @@map("weekly_sessions")
 }
 
 // ─── Workouts ──────────────────────────────────────────────────────────────────

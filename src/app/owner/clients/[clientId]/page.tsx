@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AddMeasurementModal } from "@/components/owner/AddMeasurementModal";
@@ -21,7 +21,7 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { MacroCompositionRing } from "@/components/ui/MacroCompositionRing";
 import { PlayerCard } from "@/components/ui/PlayerCard";
 import { StatCard } from "@/components/ui/StatCard";
-import { ApiClientError, apiGet, apiPost } from "@/lib/api-client";
+import { ApiClientError, apiDelete, apiGet, apiPost } from "@/lib/api-client";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import type {
   ClientBooking,
@@ -374,6 +374,7 @@ function MeasurementHistoryItem({
 
 function ClientDetailContent() {
   const params = useParams();
+  const router = useRouter();
   const clientId = typeof params.clientId === "string" ? params.clientId : "";
 
   const [data, setData] = useState<OwnerClientDetail | null>(null);
@@ -388,6 +389,7 @@ function ClientDetailContent() {
   const [editFormKey, setEditFormKey] = useState(0);
   const [accessNotice, setAccessNotice] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const access = new URLSearchParams(window.location.search).get("access");
@@ -611,6 +613,29 @@ function ClientDetailContent() {
                   Send verification email
                 </Button>
               </Card>
+            )}
+            {data.user.status === "DELETED" ? null : (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="danger"
+                loading={deleting}
+                onClick={() => {
+                  if (!data || !window.confirm(`Delete ${data.user.fullName}? They will no longer be able to sign in.`)) {
+                    return;
+                  }
+                  setDeleting(true);
+                  void apiDelete(`/api/owner/clients/${clientId}`)
+                    .then(() => router.push("/owner/clients"))
+                    .catch((err: unknown) => {
+                      setAccessNotice(err instanceof ApiClientError ? err.message : "Could not delete this athlete.");
+                      setDeleting(false);
+                    });
+                }}
+              >
+                Delete athlete
+              </Button>
+            </div>
             )}
             <PlayerCard
               name={data.user.fullName}

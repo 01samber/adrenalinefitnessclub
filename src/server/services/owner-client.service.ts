@@ -1,5 +1,7 @@
 import {
   ClientStatus,
+  PaymentMethod,
+  PaymentStatus,
   SubscriptionStatus,
   UserRole,
   UserStatus,
@@ -12,6 +14,11 @@ import {
   FIRST_LOGIN_PASSWORD,
   issueClientVerificationEmail,
 } from "@/server/services/client-access.service";
+import {
+  notifyUnpaidAccess,
+  openUnpaidSignupWindow,
+} from "@/server/services/membership.service";
+import { createPayment } from "@/server/services/payment.service";
 import prisma from "@/lib/prisma";
 import {
   toSafeSubscriptionWithPlan,
@@ -236,6 +243,18 @@ export async function createClient(input: CreateClientInput, actorUserId: string
     const selectedPlan = input.assignedPlanId
       ? await getActivePlanOrThrow(input.assignedPlanId, tx)
       : null;
+    const sessions = input.sessions ?? [];
+
+    if (selectedPlan && sessions.length !== selectedPlan.sessionsPerWeek) {
+      throw new ValidationError(
+        `This membership includes ${selectedPlan.sessionsPerWeek} sessions per week. Choose that many days and times.`,
+      );
+    }
+
+    const slotKeys = new Set(sessions.map((session) => `${session.dayOfWeek}:${session.startMinutes}`));
+    if (slotKeys.size !== sessions.length) {
+      throw new ValidationError("Each training time must be different.");
+    }
 
     const user = await tx.user.create({
       data: {
@@ -302,6 +321,17 @@ export async function createClient(input: CreateClientInput, actorUserId: string
       });
     }
 
+    if (sessions.length > 0) {
+      await tx.weeklySession.createMany({
+        data: sessions.map((session) => ({
+          clientId: user.id,
+          dayOfWeek: session.dayOfWeek,
+          startMinutes: session.startMinutes,
+          durationMinutes: 60,
+        })),
+      });
+    }
+
     await tx.auditLog.create({
       data: {
         actorUserId,
@@ -311,12 +341,58 @@ export async function createClient(input: CreateClientInput, actorUserId: string
         metadata: {
           email: user.email,
           assignedPlanId: selectedPlan?.id ?? null,
+          paid: input.paid,
         },
       },
     });
 
-    return { user, profile, subscription };
+    return {
+      user,
+      profile,
+      subscription,
+      planPrice: selectedPlan ? Number(selectedPlan.monthlyPrice) : null,
+      planCurrency: selectedPlan?.currency ?? "USD",
+    };
   });
+
+  if (input.paid && result.subscription && result.planPrice && result.planPrice > 0) {
+    await createPayment(
+      {
+        clientId: result.user.id,
+        subscriptionId: result.subscription.id,
+        amount: result.planPrice,
+        currency: result.planCurrency,
+        paymentDate: new Date().toISOString(),
+        dueDate: input.joinDate,
+        status: PaymentStatus.PAID,
+        notes: "Paid when the athlete joined",
+      },
+      actorUserId,
+    );
+  } else if (result.subscription) {
+    await openUnpaidSignupWindow(result.subscription.id);
+    if (result.planPrice && result.planPrice > 0) {
+      await prisma.payment.create({
+        data: {
+          clientId: result.user.id,
+          subscriptionId: result.subscription.id,
+          amount: result.planPrice,
+          currency: result.planCurrency,
+          dueDate: addDays(startDate, 2),
+          status: PaymentStatus.UNPAID,
+          paymentMethod: PaymentMethod.CASH,
+          notes: "Due within the first 3 days",
+        },
+      });
+    }
+  } else if (!input.paid) {
+    const graceEnd = addDays(startDate, 2);
+    await prisma.clientProfile.update({
+      where: { userId: result.user.id },
+      data: { unpaidAccessUntil: graceEnd },
+    });
+    await notifyUnpaidAccess(result.user.id, graceEnd);
+  }
 
   let emailSent = false;
   let emailMessage: string | null = null;

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AthleteOnboardingPreview } from "@/components/owner/AthleteOnboardingPreview";
 import { PlanSelector } from "@/components/owner/PlanSelector";
@@ -14,7 +14,8 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { ScoreboardHeader } from "@/components/ui/ScoreboardHeader";
-import { ApiClientError, apiPost } from "@/lib/api-client";
+import { ApiClientError, apiGet, apiPost } from "@/lib/api-client";
+import { SESSION_TIMES, WEEK_DAYS } from "@/lib/weekly-schedule";
 import {
   ACTIVITY_LEVEL_OPTIONS,
   GENDER_OPTIONS,
@@ -117,6 +118,46 @@ function OnboardingSection({
   );
 }
 
+function SlotCrowd({
+  dayOfWeek,
+  startMinutes,
+}: {
+  dayOfWeek: number;
+  startMinutes: number;
+}) {
+  const [line, setLine] = useState("Checking who is already booked…");
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void apiGet<{ count: number; athletes?: { fullName: string }[] }>(
+        `/api/owner/schedule/occupancy?dayOfWeek=${dayOfWeek}&startMinutes=${startMinutes}`,
+      )
+        .then((result) => {
+          if (cancelled) return;
+          const names = (result.athletes ?? []).map((athlete) => athlete.fullName);
+          if (result.count === 0) {
+            setLine("Nobody is booked at this time yet.");
+            return;
+          }
+          setLine(
+            `${result.count} already booked at this time${names.length ? `: ${names.join(", ")}` : "."}`,
+          );
+        })
+        .catch(() => {
+          if (!cancelled) setLine("Could not check this time.");
+        });
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [dayOfWeek, startMinutes]);
+
+  return <p className="text-xs text-afc-muted">{line}</p>;
+}
+
 function CreateClientContent() {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -156,7 +197,10 @@ function CreateClientContent() {
     setSubmitError("");
     setSuccessMessage("");
 
-    const errors = validateCreateClientForm(values);
+    const errors = validateCreateClientForm(
+      values,
+      selectedPlan?.sessionsPerWeek ?? 0,
+    );
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       const firstStep = getFirstErrorStep(errors);
@@ -501,9 +545,106 @@ function CreateClientContent() {
                 </div>
                 <PlanSelector
                   selectedPlanId={values.assignedPlanId}
-                  onChange={(planId) => updateField("assignedPlanId", planId)}
+                  onChange={(planId) => {
+                    const plan = availablePlans.find((item) => item.id === planId);
+                    const count = plan?.sessionsPerWeek ?? 0;
+                    setValues((current) => {
+                      const next = current.sessions.slice(0, count);
+                      while (next.length < count) {
+                        const index = next.length;
+                        next.push({
+                          dayOfWeek: (index % 6) + 1,
+                          startMinutes: 18 * 60,
+                        });
+                      }
+                      return { ...current, assignedPlanId: planId, sessions: next };
+                    });
+                    setFieldErrors((current) => ({ ...current, schedule: undefined }));
+                    setSubmitError("");
+                    setHighlightStep(undefined);
+                  }}
                   onPlansLoaded={setAvailablePlans}
                 />
+                <label className="mt-5 flex items-start gap-3 text-sm text-afc-white">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4 accent-afc-gold"
+                    checked={values.paid}
+                    onChange={(event) => updateField("paid", event.target.checked)}
+                  />
+                  <span>
+                    <span className="font-semibold">Paid</span>
+                    <span className="mt-1 block text-afc-muted">
+                      Tick this if the athlete paid in cash today. Leave it unticked and they have 3 days to pay before access is blocked.
+                    </span>
+                  </span>
+                </label>
+                {values.sessions.length > 0 ? (
+                  <div className="mt-6 space-y-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-afc-white">Weekly training times</h3>
+                      <p className="mt-1 text-sm text-afc-muted">
+                        {selectedPlan
+                          ? `${selectedPlan.name} includes ${selectedPlan.sessionsPerWeek} sessions each week. Names below are athletes already booked.`
+                          : "Choose the days and times for this athlete."}
+                      </p>
+                    </div>
+                    {fieldErrors.schedule ? (
+                      <p className="text-sm text-red-300">{fieldErrors.schedule}</p>
+                    ) : null}
+                    {values.sessions.map((session, index) => (
+                      <div key={`${index}-${session.dayOfWeek}`} className="grid gap-3 sm:grid-cols-2">
+                        <label className="text-xs font-semibold uppercase tracking-wide text-afc-muted">
+                          Day
+                          <select
+                            className="mt-1 w-full rounded-lg border border-afc-border bg-afc-black px-3 py-2 text-sm text-afc-white"
+                            value={session.dayOfWeek}
+                            onChange={(event) => {
+                              const dayOfWeek = Number(event.target.value);
+                              setValues((current) => ({
+                                ...current,
+                                sessions: current.sessions.map((item, itemIndex) =>
+                                  itemIndex === index ? { ...item, dayOfWeek } : item,
+                                ),
+                              }));
+                            }}
+                          >
+                            {WEEK_DAYS.map((day) => (
+                              <option key={day.value} value={day.value}>
+                                {day.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="text-xs font-semibold uppercase tracking-wide text-afc-muted">
+                          Time
+                          <select
+                            className="mt-1 w-full rounded-lg border border-afc-border bg-afc-black px-3 py-2 text-sm text-afc-white"
+                            value={session.startMinutes}
+                            onChange={(event) => {
+                              const startMinutes = Number(event.target.value);
+                              setValues((current) => ({
+                                ...current,
+                                sessions: current.sessions.map((item, itemIndex) =>
+                                  itemIndex === index ? { ...item, startMinutes } : item,
+                                ),
+                              }));
+                            }}
+                          >
+                            {SESSION_TIMES.map((time) => (
+                              <option key={time.value} value={time.value}>
+                                {time.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <div className="sm:col-span-2">
+                          <SlotCrowd dayOfWeek={session.dayOfWeek} startMinutes={session.startMinutes} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </Card>
             </section>
 

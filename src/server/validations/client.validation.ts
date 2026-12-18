@@ -29,6 +29,22 @@ export const createClientSchema = z.object({
   assignedPlanId: idSchema.nullable().optional(),
   joinDate: dateStringSchema,
   coachNotes: z.string().max(2000).optional().default(""),
+  paid: z.boolean().optional().default(false),
+  sessions: z
+    .array(
+      z.object({
+        dayOfWeek: z.number().int().min(1).max(7),
+        startMinutes: z
+          .number()
+          .int()
+          .min(6 * 60)
+          .max(21 * 60)
+          .refine((value) => value % 60 === 0),
+      }),
+    )
+    .max(7)
+    .optional()
+    .default([]),
 });
 
 export const updateClientSchema = z

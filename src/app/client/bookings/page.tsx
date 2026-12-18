@@ -6,6 +6,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { HeroBand } from "@/components/ui/HeroBand";
+import { WeeklyScheduleBoard } from "@/components/schedule/WeeklyScheduleBoard";
 import { apiGet } from "@/lib/api-client";
 import { clientSidebarItems } from "@/lib/client-sidebar";
 
@@ -51,8 +52,9 @@ function ClientSessionsContent() {
         <ErrorState message={error} onRetry={() => { setLoading(true); setReloadKey((key) => key + 1); }} />
       ) : (
         <div className="afc-page-stack space-y-6">
-          <HeroBand kicker="Schedule" headline="Sessions booked with the club." detail={loading ? "Loading…" : `${items.length} sessions on your record.`} />
-          <Card title="Your sessions">
+          <HeroBand kicker="Schedule" headline="Your weekly training times." detail="Move a session when you need to. The count shows how many other athletes are already in the gym." />
+          <WeeklyScheduleBoard mode="client" />
+          <Card title="One-off sessions">
             {loading ? <p className="text-sm text-afc-soft-grey">Loading sessions…</p> : items.length ? (
               <ul className="space-y-3 text-sm">
                 {items.map((item) => (

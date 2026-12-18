@@ -143,9 +143,55 @@ export async function applyCashMembershipRenewal(input: {
         channel: ReminderChannel.APP,
       },
     }),
+    prisma.clientProfile.updateMany({
+      where: { userId: input.clientId },
+      data: { unpaidAccessUntil: null },
+    }),
   ]);
 
   return { subscriptionId: subscription.id, endDate: newEnd, reminderDate };
+}
+
+/** First three days for an athlete who has not paid yet. */
+export async function openUnpaidSignupWindow(subscriptionId: string) {
+  const subscription = await prisma.subscription.findUnique({
+    where: { id: subscriptionId },
+  });
+  if (!subscription) return;
+
+  const start = asUtcDateOnly(subscription.startDate);
+  const end = addDays(start, 2);
+  await prisma.subscription.update({
+    where: { id: subscriptionId },
+    data: {
+      endDate: end,
+      nextBillingDate: end,
+      autoRenew: false,
+    },
+  });
+  await prisma.clientProfile.updateMany({
+    where: { userId: subscription.clientId },
+    data: { unpaidAccessUntil: end },
+  });
+  await sendDueReminder(subscription, addDays(end, -MEMBERSHIP_REMINDER_DAYS), end);
+}
+
+export async function notifyUnpaidAccess(clientId: string, endDate: Date) {
+  await createNotification({
+    userId: clientId,
+    title: "Membership payment due",
+    message: membershipReminderMessage(endDate),
+    type: NotificationType.PAYMENT,
+  });
+}
+
+async function unpaidGraceExpired(clientId: string) {
+  const profile = await prisma.clientProfile.findUnique({
+    where: { userId: clientId },
+    select: { unpaidAccessUntil: true },
+  });
+  if (!profile?.unpaidAccessUntil) return false;
+  return gymToday().getTime() > asUtcDateOnly(profile.unpaidAccessUntil).getTime();
 }
 
 async function sendDueReminder(
@@ -234,7 +280,7 @@ export async function syncClientMembership(clientId: string): Promise<{
   });
 
   if (subscriptions.length === 0) {
-    return { blocked: false };
+    return { blocked: await unpaidGraceExpired(clientId) };
   }
 
   const today = gymToday();
@@ -266,6 +312,16 @@ export async function syncClientMembership(clientId: string): Promise<{
 
   if (hasOpenEndedMembership) {
     return { blocked: false };
+  }
+
+  const stillCovered = subscriptions.some((subscription) => {
+    if (subscription.status !== SubscriptionStatus.ACTIVE || !subscription.endDate) {
+      return false;
+    }
+    return asUtcDateOnly(subscription.endDate).getTime() >= today.getTime();
+  });
+  if (!stillCovered && (await unpaidGraceExpired(clientId))) {
+    return { blocked: true };
   }
 
   const latest = latestEndDate(subscriptions);

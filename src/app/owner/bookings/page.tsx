@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { HeroBand } from "@/components/ui/HeroBand";
+import { WeeklyScheduleBoard } from "@/components/schedule/WeeklyScheduleBoard";
 import { ApiClientError, apiGet, apiPatch } from "@/lib/api-client";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 
@@ -92,6 +93,7 @@ function OwnerSessionsContent() {
             detail={loading ? "Loading the book…" : `${data?.pagination.total ?? 0} sessions on file.`}
           />
           {error ? <p className="text-sm text-afc-red">{error}</p> : null}
+          <WeeklyScheduleBoard mode="owner" />
           <Card title="Session book" subtitle="Approve a request or close a session that will not happen">
             {loading ? (
               <p className="text-sm text-afc-soft-grey">Loading sessions…</p>

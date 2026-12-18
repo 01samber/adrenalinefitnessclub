@@ -24,11 +24,13 @@ export interface CreateClientFormValues {
   assignedPlanId: string | null;
   joinDate: string;
   coachNotes: string;
+  paid: boolean;
+  sessions: { dayOfWeek: number; startMinutes: number }[];
 }
 
 export type CreateClientFormErrors = Partial<
-  Record<keyof CreateClientFormValues, string>
->;
+  Record<Exclude<keyof CreateClientFormValues, "sessions" | "paid">, string>
+> & { schedule?: string };
 
 export const GENDER_OPTIONS: { value: GenderOption; label: string }[] = [
   { value: "MALE", label: "Male" },
@@ -138,7 +140,7 @@ export function getOnboardingStepStatus(
 }
 
 export function listOnboardingErrorSummary(errors: CreateClientFormErrors) {
-  const labels: Partial<Record<keyof CreateClientFormValues, string>> = {
+  const labels: Record<string, string> = {
     fullName: "Full name",
     email: "Email",
     phoneNumber: "Phone number",
@@ -151,12 +153,13 @@ export function listOnboardingErrorSummary(errors: CreateClientFormErrors) {
     activityLevel: "Activity level",
     emergencyContactName: "Emergency contact name",
     emergencyContactPhone: "Emergency contact phone",
+    schedule: "Schedule",
   };
 
   return Object.entries(errors)
     .filter(([, message]) => Boolean(message))
     .map(([key, message]) => ({
-      field: labels[key as keyof CreateClientFormValues] ?? key,
+      field: labels[key as keyof typeof labels] ?? key,
       message: message as string,
     }));
 }
@@ -181,9 +184,11 @@ export function getFirstErrorStep(
   errors: CreateClientFormErrors,
 ): OnboardingStepId | undefined {
   for (const step of ONBOARDING_STEPS) {
-    const hasError = Object.keys(errors).some(
-      (key) => FIELD_TO_STEP[key as keyof CreateClientFormValues] === step.id,
-    );
+    const hasError = Object.entries(errors).some(([key, message]) => {
+      if (!message) return false;
+      if (key === "schedule") return step.id === "plan";
+      return FIELD_TO_STEP[key as keyof CreateClientFormValues] === step.id;
+    });
     if (hasError) return step.id;
   }
   return undefined;
@@ -211,6 +216,8 @@ export function createInitialClientFormValues(): CreateClientFormValues {
     assignedPlanId: null,
     joinDate: todayIsoDate(),
     coachNotes: "",
+    paid: false,
+    sessions: [],
   };
 }
 
@@ -218,6 +225,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateCreateClientForm(
   values: CreateClientFormValues,
+  sessionsPerWeek = 0,
 ): CreateClientFormErrors {
   const errors: CreateClientFormErrors = {};
 
@@ -285,6 +293,20 @@ export function validateCreateClientForm(
     errors.joinDate = "Join date is required.";
   }
 
+  if (values.assignedPlanId && values.sessions.length !== sessionsPerWeek) {
+    errors.schedule = `Choose ${sessionsPerWeek} training times for this membership.`;
+  }
+
+  const seen = new Set<string>();
+  for (const session of values.sessions) {
+    const key = `${session.dayOfWeek}-${session.startMinutes}`;
+    if (seen.has(key)) {
+      errors.schedule = "Each training time must be on a different day or time.";
+      break;
+    }
+    seen.add(key);
+  }
+
   return errors;
 }
 
@@ -306,6 +328,8 @@ export function toCreateClientPayload(values: CreateClientFormValues) {
     assignedPlanId: values.assignedPlanId || null,
     joinDate: values.joinDate,
     coachNotes: values.coachNotes.trim(),
+    paid: values.paid,
+    sessions: values.sessions,
   };
 }
 
