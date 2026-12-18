@@ -52,46 +52,52 @@ function asStatus(value: unknown): string | null {
   return text;
 }
 
-export async function readOkokScreenshot(image: Buffer, mimeType: string): Promise<OkokReading> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    throw new ValidationError(
-      "Add a Gemini API key so an OKOK screenshot can be read into the scale labels",
-    );
-  }
+const PROMPT = [
+  "Read this OKOK International Details screenshot. Phone screenshots are valid, including ones with a status bar or an ad covering the bottom.",
+  "Return JSON only. Use a number or null, and the status word printed under that number (Healthy, High, Perfect, Low) or null.",
+  "Keys:",
+  "weightKg and weightStatus for Weight(Kg),",
+  "bmi and bmiStatus for BMI,",
+  "bodyFatPercentage and fatStatus for Fat(%),",
+  "bodyFatKg and bodyFatWeightStatus for Body fat weight(Kg),",
+  "skeletalMusclePercentage and skeletalMusclePercentageStatus for Skeletal muscle mass percentage(%),",
+  "skeletalMuscleKg and skeletalMuscleWeightStatus for Skeletal muscle weight(Kg),",
+  "musclePercentage and musclePercentageStatus for Muscle Percent(%),",
+  "muscleKg and muscleWeightStatus for Muscle weight(Kg),",
+  "waterPercentage and waterPercentageStatus for Water(%),",
+  "waterKg and waterWeightStatus for Weight of water(Kg),",
+  "visceralFat and visceralFatStatus for V-fat,",
+  "basalMetabolicRate and metabolismStatus for Basal metabolism(kcal), BMR, or the kcal row.",
+  "Do not invent a number or a status that is not on the screen.",
+].join(" ");
 
+const MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+
+function parseModelJson(text: string): Record<string, unknown> {
+  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  const body = start >= 0 && end > start ? trimmed.slice(start, end + 1) : trimmed;
+  return JSON.parse(body) as Record<string, unknown>;
+}
+
+async function requestReading(model: string, image: Buffer, mimeType: string, apiKey: string) {
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
       body: JSON.stringify({
         contents: [
           {
             parts: [
+              { text: PROMPT },
               {
-                text: [
-                  "Read this OKOK International Details screenshot.",
-                  "Return JSON only. Use a number or null, and the status word printed under that number (Healthy, High, Perfect, Low) or null.",
-                  "Keys:",
-                  "weightKg and weightStatus for Weight(Kg),",
-                  "bmi and bmiStatus for BMI,",
-                  "bodyFatPercentage and fatStatus for Fat(%),",
-                  "bodyFatKg and bodyFatWeightStatus for Body fat weight(Kg),",
-                  "skeletalMusclePercentage and skeletalMusclePercentageStatus for Skeletal muscle mass percentage(%),",
-                  "skeletalMuscleKg and skeletalMuscleWeightStatus for Skeletal muscle weight(Kg),",
-                  "musclePercentage and musclePercentageStatus for Muscle Percent(%),",
-                  "muscleKg and muscleWeightStatus for Muscle weight(Kg),",
-                  "waterPercentage and waterPercentageStatus for Water(%),",
-                  "waterKg and waterWeightStatus for Weight of water(Kg),",
-                  "visceralFat and visceralFatStatus for V-fat,",
-                  "basalMetabolicRate and metabolismStatus for Basal metabolism(kcal), BMR, or the kcal row.",
-                  "Do not invent a number or a status that is not on the screen.",
-                ].join(" "),
-              },
-              {
-                inline_data: {
-                  mime_type: mimeType || "image/jpeg",
+                inlineData: {
+                  mimeType: mimeType || "image/jpeg",
                   data: image.toString("base64"),
                 },
               },
@@ -106,19 +112,55 @@ export async function readOkokScreenshot(image: Buffer, mimeType: string): Promi
     },
   );
 
-  if (!response.ok) {
-    throw new ValidationError("The OKOK screenshot could not be read. Try a clearer photo of the scale screen.");
+  const raw = await response.text();
+  return { ok: response.ok, status: response.status, raw };
+}
+
+export async function readOkokScreenshot(image: Buffer, mimeType: string): Promise<OkokReading> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new ValidationError(
+      "Add a Gemini API key so an OKOK screenshot can be read into the scale labels",
+    );
   }
 
-  const payload = (await response.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
-  let parsed: Record<string, unknown> = {};
-  try {
-    parsed = JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    throw new ValidationError("The OKOK screenshot could not be read. Try a clearer photo of the scale screen.");
+  let lastStatus = 0;
+  let lastError = "";
+  let parsed: Record<string, unknown> | null = null;
+  for (let attempt = 0; attempt < 2 && !parsed; attempt += 1) {
+    for (const model of MODELS) {
+      const result = await requestReading(model, image, mimeType, apiKey);
+      lastStatus = result.status;
+      if (!result.ok) {
+        lastError = result.raw.replace(/AIza[0-9A-Za-z_-]+/g, "[key]").slice(0, 300);
+        console.error("[OKOK scan]", model, result.status, lastError);
+        const retryable = result.status === 404 || result.status === 400 || result.status === 429 || result.status === 500 || result.status === 503;
+        if (retryable) continue;
+        break;
+      }
+      try {
+        const payload = JSON.parse(result.raw) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[];
+        };
+        const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+        parsed = parseModelJson(text);
+        break;
+      } catch {
+        console.error("[OKOK scan] unreadable response", model);
+      }
+    }
+    if (!parsed && attempt === 0 && (lastStatus === 429 || lastStatus === 503 || lastStatus === 500)) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    }
+  }
+
+  if (!parsed) {
+    const keyProblem = lastStatus === 400 || lastStatus === 403 || /api key|permission|unregistered/i.test(lastError);
+    throw new ValidationError(
+      keyProblem
+        ? "The screenshot reader could not use the Gemini key. Check the key in Google AI Studio, then try the same screenshot again."
+        : "The OKOK screenshot could not be read. Try the Details screen again.",
+    );
   }
 
   return {
