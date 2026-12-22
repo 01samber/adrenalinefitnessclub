@@ -333,13 +333,60 @@ export async function syncClientMembership(clientId: string): Promise<{
   return { blocked: today.getTime() > latest.getTime() };
 }
 
-export async function syncDueMemberships() {
-  const clients = await prisma.user.findMany({
-    where: { role: UserRole.CLIENT, status: UserStatus.ACTIVE },
-    select: { id: true },
-  });
+const MEMBERSHIP_SYNC_CHUNK = 8;
+const MEMBERSHIP_SYNC_COOLDOWN_MS = 15_000;
+let lastMembershipSyncAt = 0;
+let membershipSyncInFlight: Promise<void> | null = null;
 
-  for (const client of clients) {
-    await syncClientMembership(client.id);
+export async function syncDueMemberships() {
+  const now = Date.now();
+  if (membershipSyncInFlight) {
+    await membershipSyncInFlight;
+    return;
+  }
+  if (now - lastMembershipSyncAt < MEMBERSHIP_SYNC_COOLDOWN_MS) {
+    return;
+  }
+
+  membershipSyncInFlight = (async () => {
+    const today = gymToday();
+    const reminderEnd = addDays(today, MEMBERSHIP_REMINDER_DAYS);
+
+    await prisma.subscription.updateMany({
+      where: {
+        status: SubscriptionStatus.ACTIVE,
+        endDate: { lt: today },
+        client: { role: UserRole.CLIENT, status: UserStatus.ACTIVE },
+      },
+      data: { status: SubscriptionStatus.EXPIRED },
+    });
+
+    const dueReminders = await prisma.subscription.findMany({
+      where: {
+        status: SubscriptionStatus.ACTIVE,
+        endDate: { gte: today, lte: reminderEnd },
+        client: { role: UserRole.CLIENT, status: UserStatus.ACTIVE },
+      },
+      select: { id: true, clientId: true, endDate: true },
+    });
+
+    for (let index = 0; index < dueReminders.length; index += MEMBERSHIP_SYNC_CHUNK) {
+      const chunk = dueReminders.slice(index, index + MEMBERSHIP_SYNC_CHUNK);
+      await Promise.all(
+        chunk.map((subscription) => {
+          if (!subscription.endDate) return Promise.resolve();
+          const end = asUtcDateOnly(subscription.endDate);
+          return sendDueReminder(subscription, addDays(end, -MEMBERSHIP_REMINDER_DAYS), end);
+        }),
+      );
+    }
+
+    lastMembershipSyncAt = Date.now();
+  })();
+
+  try {
+    await membershipSyncInFlight;
+  } finally {
+    membershipSyncInFlight = null;
   }
 }

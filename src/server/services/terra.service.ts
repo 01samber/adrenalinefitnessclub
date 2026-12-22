@@ -49,6 +49,15 @@ export function verifyTerraSignature(rawBody: string, header: string, secret: st
     return false;
   }
 
+  const timestampValue = Number(timestamp);
+  if (!Number.isFinite(timestampValue)) {
+    return false;
+  }
+  const timestampMs = timestampValue > 1e12 ? timestampValue : timestampValue * 1000;
+  if (Math.abs(Date.now() - timestampMs) > 5 * 60 * 1000) {
+    return false;
+  }
+
   const expected = createHmac("sha256", secret)
     .update(`${timestamp}.${rawBody}`)
     .digest("hex");

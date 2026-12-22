@@ -15,4 +15,27 @@ export const occupancyQuerySchema = weeklySlotSchema.extend({
   excludeSessionId: idSchema.optional(),
 });
 
+export const addWeeklySessionSchema = weeklySlotSchema.extend({
+  clientId: idSchema,
+});
+
+export const slotQuerySchema = weeklySlotSchema;
+
+export const slotActionSchema = z.discriminatedUnion("action", [
+  weeklySlotSchema.extend({
+    action: z.literal("add"),
+    clientId: idSchema,
+  }),
+  weeklySlotSchema.extend({
+    action: z.literal("reschedule"),
+    sessionId: idSchema,
+  }),
+  z.object({
+    action: z.literal("cancel"),
+    sessionId: idSchema,
+  }),
+]);
+
 export type WeeklySlotInput = z.infer<typeof weeklySlotSchema>;
+export type AddWeeklySessionInput = z.infer<typeof addWeeklySessionSchema>;
+export type SlotActionInput = z.infer<typeof slotActionSchema>;

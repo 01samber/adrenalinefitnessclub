@@ -296,6 +296,7 @@ export function buildPaymentsUrl(options: {
   clientId?: string;
   fromDate?: string;
   toDate?: string;
+  search?: string;
 }) {
   const params = new URLSearchParams({
     page: String(options.page),
@@ -306,6 +307,7 @@ export function buildPaymentsUrl(options: {
   if (options.clientId) params.set("clientId", options.clientId);
   if (options.fromDate) params.set("fromDate", options.fromDate);
   if (options.toDate) params.set("toDate", options.toDate);
+  if (options.search) params.set("search", options.search);
 
   return `/api/owner/payments?${params.toString()}`;
 }

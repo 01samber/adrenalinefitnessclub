@@ -87,6 +87,7 @@ export async function setClientPassword(userId: string, password: string) {
     data: {
       passwordHash: await hashPassword(password),
       mustChangePassword: false,
+      sessionVersion: { increment: 1 },
     },
   });
 }

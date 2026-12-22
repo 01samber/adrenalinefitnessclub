@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
-import { ApiClientError, apiDelete, apiGet, apiPatch } from "@/lib/api-client";
+import { ApiClientError, apiDelete, apiGet, apiPost } from "@/lib/api-client";
 import { formatRemaining } from "@/lib/gym-clock";
 import { SESSION_TIMES, WEEK_DAYS, occupancyText } from "@/lib/weekly-schedule";
 
@@ -52,15 +52,42 @@ interface Draft {
   startMinutes: number;
 }
 
+interface SchedulableClient {
+  id: string;
+  fullName: string;
+  planName: string | null;
+  sessionsPerWeek: number;
+  booked: number;
+  remaining: number;
+}
+
 function slotKey(dayOfWeek: number, startMinutes: number) {
   return `${dayOfWeek}:${startMinutes}`;
 }
 
 function namesPreview(athletes: BoardAthlete[] | undefined) {
   if (!athletes?.length) return "";
-  const shown = athletes.slice(0, 2).map((athlete) => athlete.fullName.split(" ")[0]);
+  const shown = athletes.slice(0, 3).map((athlete) => athlete.fullName.split(" ")[0]);
   const extra = athletes.length - shown.length;
   return extra > 0 ? `${shown.join(", ")} +${extra}` : shown.join(", ");
+}
+
+interface SlotAthlete {
+  id: string;
+  fullName: string;
+  sessionId: string;
+  booked: number;
+  sessionsPerWeek: number;
+}
+
+interface OwnerSlot {
+  dayOfWeek: number;
+  day: string;
+  startMinutes: number;
+  time: string;
+  count: number;
+  athletes: SlotAthlete[];
+  available: SchedulableClient[];
 }
 
 function updatedLabel(value: string) {
@@ -81,6 +108,10 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [phoneDay, setPhoneDay] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const [addClientId, setAddClientId] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [slotDetail, setSlotDetail] = useState<OwnerSlot | null>(null);
+  const [slotLoading, setSlotLoading] = useState(false);
 
   const load = useCallback(async () => {
     const path = mode === "owner" ? "/api/owner/schedule/board" : "/api/client/schedule/board";
@@ -88,6 +119,26 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
     setBoard(result);
     setError("");
   }, [mode]);
+
+  const loadOwnerSlot = useCallback(async (dayOfWeek: number, startMinutes: number) => {
+    setSlotLoading(true);
+    try {
+      const detail = await apiGet<OwnerSlot>(
+        `/api/owner/schedule/slot?dayOfWeek=${dayOfWeek}&startMinutes=${startMinutes}`,
+      );
+      setSlotDetail(detail);
+      setDrafts(
+        detail.athletes.map((athlete) => ({
+          sessionId: athlete.sessionId,
+          name: athlete.fullName,
+          dayOfWeek: detail.dayOfWeek,
+          startMinutes: detail.startMinutes,
+        })),
+      );
+    } finally {
+      setSlotLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,6 +185,14 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
   }, [board]);
 
   const selectedSlot = selected ? byKey.get(selected) : undefined;
+  const openOwnerSlot =
+    slotDetail &&
+    selectedSlot &&
+    slotDetail.dayOfWeek === selectedSlot.dayOfWeek &&
+    slotDetail.startMinutes === selectedSlot.startMinutes
+      ? slotDetail
+      : null;
+  const ownerCount = openOwnerSlot?.count ?? selectedSlot?.count ?? 0;
   const activePhoneDay = phoneDay || board?.todayDayOfWeek || 1;
   const next = board?.nextAppointment ?? null;
   const nextLeft = next
@@ -143,34 +202,31 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
   function openSlot(slot: BoardSlot) {
     const key = slotKey(slot.dayOfWeek, slot.startMinutes);
     setSelected(key);
+    setAddClientId("");
     if (mode === "owner") {
-      setDrafts(
-        (slot.athletes ?? []).map((athlete) => ({
-          sessionId: athlete.sessionId,
-          name: athlete.fullName,
-          dayOfWeek: slot.dayOfWeek,
-          startMinutes: slot.startMinutes,
-        })),
-      );
+      setSlotDetail(null);
+      setDrafts([]);
+      void loadOwnerSlot(slot.dayOfWeek, slot.startMinutes).catch((err) => {
+        setError(err instanceof Error ? err.message : "Could not open this time.");
+      });
       return;
     }
-    setDrafts(
-      slot.sessionId
-        ? [{ sessionId: slot.sessionId, dayOfWeek: slot.dayOfWeek, startMinutes: slot.startMinutes }]
-        : [],
-    );
+    setDrafts([]);
   }
 
   async function save(draft: Draft) {
+    if (mode !== "owner") return;
     setBusyId(draft.sessionId);
     setError("");
-    const path =
-      mode === "owner"
-        ? `/api/owner/schedule/${draft.sessionId}`
-        : `/api/client/schedule/${draft.sessionId}`;
     try {
-      await apiPatch(path, { dayOfWeek: draft.dayOfWeek, startMinutes: draft.startMinutes });
-      setSelected("");
+      await apiPost("/api/owner/schedule/slot", {
+        action: "reschedule",
+        sessionId: draft.sessionId,
+        dayOfWeek: draft.dayOfWeek,
+        startMinutes: draft.startMinutes,
+      });
+      setSelected(slotKey(draft.dayOfWeek, draft.startMinutes));
+      await loadOwnerSlot(draft.dayOfWeek, draft.startMinutes);
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Could not reschedule this time.");
@@ -179,16 +235,45 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
     }
   }
 
+  async function addClient() {
+    if (!selectedSlot || !addClientId) return;
+    setAdding(true);
+    setError("");
+    try {
+      await apiPost("/api/owner/schedule/slot", {
+        action: "add",
+        clientId: addClientId,
+        dayOfWeek: selectedSlot.dayOfWeek,
+        startMinutes: selectedSlot.startMinutes,
+      });
+      setAddClientId("");
+      await loadOwnerSlot(selectedSlot.dayOfWeek, selectedSlot.startMinutes);
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not add this athlete.");
+    } finally {
+      setAdding(false);
+    }
+  }
+
   async function remove(draft: Draft) {
-    if (!window.confirm(`Delete ${draft.name ?? "this"} training time?`)) return;
+    if (!window.confirm(`Cancel ${draft.name ?? "this"} appointment?`)) return;
     setBusyId(draft.sessionId);
     setError("");
     try {
-      await apiDelete(`/api/owner/schedule/${draft.sessionId}`);
-      setSelected("");
+      if (mode === "owner" && selectedSlot) {
+        await apiPost("/api/owner/schedule/slot", {
+          action: "cancel",
+          sessionId: draft.sessionId,
+        });
+        await loadOwnerSlot(selectedSlot.dayOfWeek, selectedSlot.startMinutes);
+      } else {
+        await apiDelete(`/api/owner/schedule/${draft.sessionId}`);
+        setSelected("");
+      }
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Could not delete this time.");
+      setError(err instanceof ApiClientError ? err.message : "Could not cancel this appointment.");
     } finally {
       setBusyId("");
     }
@@ -272,6 +357,7 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
                         <button
                           type="button"
                           className={className}
+                          aria-label={`${day.label} ${time.label}, ${count} booked`}
                           onClick={() => slot && openSlot(slot)}
                         >
                           <span className="afc-live-board__count">{count === 0 ? "—" : count}</span>
@@ -326,6 +412,7 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
                     ]
                       .filter(Boolean)
                       .join(" ")}
+                    aria-label={`${time.label}, ${count} booked`}
                     onClick={() => slot && openSlot(slot)}
                   >
                     <span className="afc-live-board__agenda-time">{time.label}</span>
@@ -355,7 +442,7 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
           </p>
           <p className="mt-1 text-sm text-afc-muted">
             {mode === "owner"
-              ? `${selectedSlot.count} athlete${selectedSlot.count === 1 ? "" : "s"} booked`
+              ? `${ownerCount} athlete${ownerCount === 1 ? "" : "s"} booked`
               : selectedSlot.mine
                 ? occupancyText(Math.max(0, selectedSlot.count - 1))
                 : selectedSlot.count === 0
@@ -364,13 +451,16 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
                     ? "1 athlete is booked at this time."
                     : `${selectedSlot.count} athletes are booked at this time.`}
           </p>
-          {drafts.length === 0 ? (
-            <p className="mt-3 text-sm text-afc-soft-grey">
-              {mode === "client"
-                ? "Choose one of your own times to move it. This slot shows the headcount only."
-                : "Nobody is booked at this time."}
-            </p>
-          ) : (
+          {mode === "owner" && slotLoading ? (
+            <p className="mt-3 text-sm text-afc-soft-grey">Loading this time…</p>
+          ) : null}
+          {mode === "client" ? (
+            <p className="mt-3 text-sm text-afc-soft-grey">This slot shows the headcount only.</p>
+          ) : null}
+          {mode === "owner" && drafts.length === 0 && !slotLoading ? (
+            <p className="mt-3 text-sm text-afc-soft-grey">Nobody is booked at this time. Add an athlete below.</p>
+          ) : null}
+          {mode === "owner" && drafts.length > 0 ? (
             <ul className="mt-4 space-y-4">
               {drafts.map((draft) => (
                 <li key={draft.sessionId}>
@@ -418,7 +508,7 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
                           disabled={busyId === draft.sessionId}
                           onClick={() => void remove(draft)}
                         >
-                          Delete
+                          Cancel
                         </Button>
                       ) : null}
                     </div>
@@ -426,7 +516,41 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
                 </li>
               ))}
             </ul>
-          )}
+          ) : null}
+          {mode === "owner" ? (
+            <div className="mt-5 border-t border-white/10 pt-4">
+              <p className="text-sm font-semibold text-afc-white">
+                {ownerCount > 0 ? "Add another athlete to this time" : "Add an athlete to this time"}
+              </p>
+              <p className="mt-1 text-sm text-afc-soft-grey">
+                Click a time on the grid, then add, reschedule, or cancel. The athlete sees the change on their own Sessions page.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
+                <Select
+                  id="live-add-client"
+                  label="Athlete"
+                  value={addClientId}
+                  placeholder="Choose an athlete"
+                  options={(openOwnerSlot?.available ?? []).map((client) => ({
+                    value: client.id,
+                    label: client.fullName,
+                    helper: `${client.booked} of ${client.sessionsPerWeek} weekly times`,
+                  }))}
+                  onChange={setAddClientId}
+                />
+                <div className="afc-live-board__actions">
+                  <Button
+                    type="button"
+                    size="md"
+                    disabled={!addClientId || adding}
+                    onClick={() => void addClient()}
+                  >
+                    Add to schedule
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </Card>

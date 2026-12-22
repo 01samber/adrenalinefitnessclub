@@ -14,7 +14,6 @@ export async function GET(request: NextRequest) {
     );
     const data = await slotOccupancy(query.dayOfWeek, query.startMinutes, {
       includeNames: false,
-      excludeSessionId: query.excludeSessionId,
     });
     return successResponse({ count: data.count });
   } catch (error) {

@@ -481,6 +481,9 @@ export interface OwnerPayment {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+  clientName?: string;
+  clientEmail?: string;
+  planName?: string | null;
 }
 
 export interface OwnerPaymentsSummary {

@@ -110,6 +110,10 @@ export async function listOwnerPayments(query: PaymentListQuery) {
   const [items, total, summary] = await Promise.all([
     prisma.payment.findMany({
       where,
+      include: {
+        client: { select: { fullName: true, email: true } },
+        subscription: { select: { plan: { select: { name: true } } } },
+      },
       orderBy: { dueDate: "desc" },
       skip,
       take: limit,
@@ -119,7 +123,28 @@ export async function listOwnerPayments(query: PaymentListQuery) {
   ]);
 
   return {
-    ...paginate(items, page, limit, total),
+    ...paginate(
+      items.map((item) => ({
+        id: item.id,
+        clientId: item.clientId,
+        subscriptionId: item.subscriptionId,
+        amount: item.amount,
+        currency: item.currency,
+        paymentDate: item.paymentDate,
+        dueDate: item.dueDate,
+        status: item.status,
+        paymentMethod: item.paymentMethod,
+        notes: item.notes,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+        clientName: item.client.fullName,
+        clientEmail: item.client.email,
+        planName: item.subscription?.plan?.name ?? null,
+      })),
+      page,
+      limit,
+      total,
+    ),
     summary,
   };
 }

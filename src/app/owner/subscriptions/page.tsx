@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { StatCard } from "@/components/ui/StatCard";
 import { ApiClientError, apiGet, apiPatch } from "@/lib/api-client";
+import { loadAllOwnerClients } from "@/lib/owner-client-pages";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import {
   SUBSCRIPTION_STATUS_FILTER_OPTIONS,
@@ -39,7 +40,6 @@ import {
 import type {
   CancelSubscriptionResponse,
   OwnerClientListItem,
-  OwnerClientsData,
   OwnerPlan,
   OwnerPlansResponse,
   OwnerSubscriptionListItem,
@@ -48,7 +48,6 @@ import type {
 } from "@/types/api";
 
 const PAGE_SIZE = 10;
-const CLIENT_FETCH_LIMIT = 100;
 const SEARCH_DEBOUNCE_MS = 350;
 
 function SubscriptionActions({
@@ -234,14 +233,12 @@ function SubscriptionsContent() {
     async function fetchReferenceData() {
       try {
         const [clientsResult, plansResult] = await Promise.all([
-          apiGet<OwnerClientsData>(
-            `/api/owner/clients?limit=${CLIENT_FETCH_LIMIT}&page=1`,
-          ),
+          loadAllOwnerClients(),
           apiGet<OwnerPlansResponse>("/api/owner/plans"),
         ]);
 
         if (!cancelled) {
-          setClients(clientsResult.items);
+          setClients(clientsResult);
           setPlans(plansResult.items);
         }
       } catch {

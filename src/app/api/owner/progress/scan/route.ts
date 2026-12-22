@@ -4,14 +4,7 @@ import { handleApiError, successResponse } from "@/lib/api-response";
 import { requireOwner } from "@/server/auth/require-owner";
 import { readOkokScreenshot } from "@/server/services/okok-scan.service";
 
-const ALLOWED = new Set([
-  "image/jpeg",
-  "image/jpg",
-  "image/pjpeg",
-  "image/png",
-  "image/webp",
-  "",
-]);
+const MAX_SCREENSHOT_BYTES = 12 * 1024 * 1024;
 
 function mimeFromBytes(bytes: Buffer) {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
@@ -20,13 +13,6 @@ function mimeFromBytes(bytes: Buffer) {
     return "image/webp";
   }
   return "";
-}
-
-function mimeForGemini(fileType: string, bytes: Buffer) {
-  const sniffed = mimeFromBytes(bytes);
-  if (sniffed) return sniffed;
-  if (fileType === "image/jpg" || fileType === "image/pjpeg") return "image/jpeg";
-  return fileType;
 }
 
 export async function POST(request: NextRequest) {
@@ -38,13 +24,18 @@ export async function POST(request: NextRequest) {
     if (!(file instanceof File)) {
       throw new ValidationError("Choose an OKOK International screenshot");
     }
-    const bytes = Buffer.from(await file.arrayBuffer());
-    const mimeType = mimeForGemini(file.type, bytes);
-    if (!mimeType || (!ALLOWED.has(file.type) && !mimeFromBytes(bytes))) {
-      throw new ValidationError("Use a JPEG, PNG, or WebP screenshot");
-    }
-    if (file.size > 12 * 1024 * 1024) {
+    if (file.size > MAX_SCREENSHOT_BYTES) {
       throw new ValidationError("The screenshot must be under 12 MB");
+    }
+
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (bytes.length > MAX_SCREENSHOT_BYTES) {
+      throw new ValidationError("The screenshot must be under 12 MB");
+    }
+
+    const mimeType = mimeFromBytes(bytes);
+    if (!mimeType) {
+      throw new ValidationError("Use a JPEG, PNG, or WebP screenshot");
     }
 
     const reading = await readOkokScreenshot(bytes, mimeType);

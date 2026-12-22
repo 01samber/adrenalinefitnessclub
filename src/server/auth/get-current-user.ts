@@ -10,6 +10,8 @@ const freshUserSelect = {
   fullName: true,
   role: true,
   status: true,
+  mustChangePassword: true,
+  sessionVersion: true,
 } as const;
 
 export async function getFreshUserById(userId: string): Promise<SessionUser | null> {
@@ -27,6 +29,8 @@ export async function getFreshUserById(userId: string): Promise<SessionUser | nu
     email: user.email,
     role: user.role as UserRole,
     status: user.status as UserStatus,
+    mustChangePassword: user.mustChangePassword,
+    sessionVersion: user.sessionVersion,
     name: user.fullName,
   };
 }
@@ -38,5 +42,16 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     return null;
   }
 
-  return getFreshUserById(session.user.id);
+  const user = await getFreshUserById(session.user.id);
+  if (!user) {
+    return null;
+  }
+
+  const tokenVersion =
+    typeof session.user.sessionVersion === "number" ? session.user.sessionVersion : 0;
+  if ((user.sessionVersion ?? 0) !== tokenVersion) {
+    return null;
+  }
+
+  return user;
 }

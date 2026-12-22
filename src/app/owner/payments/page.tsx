@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { StatCard } from "@/components/ui/StatCard";
 import { ApiClientError, apiGet, apiPatch } from "@/lib/api-client";
+import { loadAllOwnerClients, loadAllOwnerSubscriptions } from "@/lib/owner-client-pages";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import {
   PAYMENT_STATUS_OPTIONS,
@@ -40,11 +41,9 @@ import {
 import type {
   MonthSelection,
   OwnerClientListItem,
-  OwnerClientsData,
   OwnerPayment,
   OwnerPaymentsResponse,
   OwnerSubscriptionListItem,
-  OwnerSubscriptionsResponse,
   PaymentStatus,
   PaymentStatusFilter,
   UpdatePaymentStatusResponse,
@@ -52,8 +51,6 @@ import type {
 
 const PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 350;
-const CLIENT_FETCH_LIMIT = 100;
-const SUBSCRIPTION_FETCH_LIMIT = 100;
 
 function PaymentActions({
   payment,
@@ -207,6 +204,7 @@ function PaymentsContent() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchInput);
+      setPage(1);
     }, SEARCH_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
@@ -218,17 +216,13 @@ function PaymentsContent() {
     async function fetchReferenceData() {
       try {
         const [clientsResult, subscriptionsResult] = await Promise.all([
-          apiGet<OwnerClientsData>(
-            `/api/owner/clients?limit=${CLIENT_FETCH_LIMIT}&page=1`,
-          ),
-          apiGet<OwnerSubscriptionsResponse>(
-            `/api/owner/subscriptions?limit=${SUBSCRIPTION_FETCH_LIMIT}&page=1`,
-          ),
+          loadAllOwnerClients(),
+          loadAllOwnerSubscriptions(),
         ]);
 
         if (!cancelled) {
-          setClients(clientsResult.items);
-          setSubscriptions(subscriptionsResult.items);
+          setClients(clientsResult);
+          setSubscriptions(subscriptionsResult);
         }
       } catch {
         if (!cancelled) {
@@ -261,6 +255,7 @@ function PaymentsContent() {
             clientId: clientFilter || undefined,
             fromDate: fromDate || undefined,
             toDate: toDate || undefined,
+            search: debouncedSearch.trim() || undefined,
           }),
         );
 
@@ -290,7 +285,7 @@ function PaymentsContent() {
     return () => {
       cancelled = true;
     };
-  }, [page, statusFilter, clientFilter, fromDate, toDate, reloadKey, selectedMonth]);
+  }, [page, statusFilter, clientFilter, fromDate, toDate, reloadKey, selectedMonth, debouncedSearch]);
 
   const clientMap = useMemo(() => {
     const map = new Map<string, OwnerClientListItem>();
@@ -308,20 +303,7 @@ function PaymentsContent() {
     return map;
   }, [subscriptions]);
 
-  const displayedPayments = useMemo(() => {
-    const items = paymentsData?.items ?? [];
-    const query = debouncedSearch.trim().toLowerCase();
-    if (!query) return items;
-
-    return items.filter((payment) => {
-      const client = clientMap.get(payment.clientId);
-      if (!client) return false;
-      return (
-        client.user.fullName.toLowerCase().includes(query) ||
-        client.user.email.toLowerCase().includes(query)
-      );
-    });
-  }, [paymentsData?.items, debouncedSearch, clientMap]);
+  const displayedPayments = paymentsData?.items ?? [];
 
   const localSearchActive = debouncedSearch.trim().length > 0;
   const hasDateFilter = Boolean(fromDate || toDate);
@@ -358,17 +340,16 @@ function PaymentsContent() {
     [clients],
   );
 
-  function getClientLabel(clientId: string) {
-    const client = clientMap.get(clientId);
-    return client?.user.fullName ?? "Unknown athlete";
+  function getClientLabel(payment: OwnerPayment) {
+    return payment.clientName ?? clientMap.get(payment.clientId)?.user.fullName ?? "Unknown athlete";
   }
 
-  function getClientEmail(clientId: string) {
-    const client = clientMap.get(clientId);
-    return client?.user.email ?? "—";
+  function getClientEmail(payment: OwnerPayment) {
+    return payment.clientEmail ?? clientMap.get(payment.clientId)?.user.email ?? "—";
   }
 
   function getPlanLabel(payment: OwnerPayment) {
+    if (payment.planName) return payment.planName;
     if (!payment.subscriptionId) return "—";
     const subscription = subscriptionMap.get(payment.subscriptionId);
     return subscription?.plan?.name ?? "Linked subscription";
@@ -505,7 +486,7 @@ function PaymentsContent() {
                     ) : null}
                     {localSearchActive && summaryDisplay.source === "filtered" ? (
                       <p className="mt-1 text-xs text-afc-muted">
-                        Search filters the visible page only ({displayedPayments.length}{" "}
+                        Search matches athlete name or email ({displayedPayments.length}{" "}
                         shown). KPI cards use backend filtered totals.
                       </p>
                     ) : null}
@@ -573,11 +554,11 @@ function PaymentsContent() {
               <Card accent="neutral" title="Scout & collect" subtitle="Filter this month's ledger and record payments">
                 <div className="afc-payments-filters">
                   <Input
-                    label="Search loaded page"
+                    label="Search athletes"
                     value={searchInput}
                     onChange={(event) => setSearchInput(event.target.value)}
                     placeholder="Athlete name or email"
-                    hint="Filters athletes on the current page only"
+                    hint="Search by athlete name or email"
                   />
                   <Select
                     label="Athlete filter"
@@ -714,10 +695,10 @@ function PaymentsContent() {
                                   <td className="px-5 py-4">
                                     <div className="min-w-0">
                                       <p className="font-semibold text-afc-white">
-                                        {getClientLabel(payment.clientId)}
+                                        {getClientLabel(payment)}
                                       </p>
                                       <p className="mt-0.5 truncate text-sm text-afc-soft-grey">
-                                        {getClientEmail(payment.clientId)}
+                                        {getClientEmail(payment)}
                                       </p>
                                     </div>
                                   </td>
@@ -752,7 +733,7 @@ function PaymentsContent() {
                                   <td className="afc-roster-actions px-4 py-4">
                                     <PaymentActions
                                       payment={payment}
-                                      clientName={getClientLabel(payment.clientId)}
+                                      clientName={getClientLabel(payment)}
                                       updatingPaymentId={updatingPaymentId}
                                       onStatusAction={handleStatusAction}
                                     />
@@ -770,8 +751,8 @@ function PaymentsContent() {
                         <PaymentMobileCard
                           key={payment.id}
                           payment={payment}
-                          clientName={getClientLabel(payment.clientId)}
-                          clientEmail={getClientEmail(payment.clientId)}
+                          clientName={getClientLabel(payment)}
+                          clientEmail={getClientEmail(payment)}
                           planLabel={getPlanLabel(payment)}
                           updatingPaymentId={updatingPaymentId}
                           onStatusAction={handleStatusAction}
@@ -836,7 +817,7 @@ function PaymentsContent() {
         open={statusModalOpen}
         payment={statusTarget}
         nextStatus={nextStatus}
-        clientName={statusTarget ? getClientLabel(statusTarget.clientId) : ""}
+        clientName={statusTarget ? getClientLabel(statusTarget) : ""}
         loading={statusUpdating}
         onCancel={() => {
           if (statusUpdating) return;

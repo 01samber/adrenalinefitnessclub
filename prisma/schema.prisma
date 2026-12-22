@@ -170,6 +170,7 @@ model User {
   role         UserRole
   status       UserStatus @default(ACTIVE)
   mustChangePassword Boolean @default(false)
+  sessionVersion Int @default(0)
   emailVerifiedAt DateTime?
   emailVerificationTokenHash String? @unique
   emailVerificationExpiresAt DateTime?
@@ -202,6 +203,8 @@ model User {
 
   @@index([role])
   @@index([status])
+  @@index([createdAt])
+  @@index([role, status])
   @@map("users")
 }
 
@@ -296,6 +299,7 @@ model Subscription {
 
   @@index([status])
   @@index([clientId])
+  @@index([nextBillingDate])
   @@map("subscriptions")
 }
 
@@ -336,6 +340,8 @@ model Payment {
   @@index([status])
   @@index([dueDate])
   @@index([clientId])
+  @@index([subscriptionId])
+  @@index([paymentDate])
   @@map("payments")
 }
 
@@ -358,6 +364,7 @@ model PaymentReminder {
 
   @@index([clientId])
   @@index([status])
+  @@index([subscriptionId])
   @@map("payment_reminders")
 }
 
@@ -401,6 +408,7 @@ model BodyMeasurement {
 
   @@index([measuredAt])
   @@index([clientId])
+  @@index([clientId, measuredAt])
   @@map("body_measurements")
 }
 
@@ -593,6 +601,7 @@ model WeeklySession {
 
   client User @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
+  @@unique([clientId, dayOfWeek, startMinutes])
   @@index([clientId])
   @@index([dayOfWeek, startMinutes])
   @@map("weekly_sessions")

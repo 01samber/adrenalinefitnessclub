@@ -43,3 +43,10 @@ export class ValidationError extends ApiError {
     this.name = "ValidationError";
   }
 }
+
+export class TooManyRequestsError extends ApiError {
+  constructor(message = "Too many attempts. Try again later.") {
+    super(message, 429);
+    this.name = "TooManyRequestsError";
+  }
+}

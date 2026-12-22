@@ -1,8 +1,16 @@
 # Adrenaline Fitness Club — full project handover
 
-Give this file to a new chat before continuing work. It describes what the app is, which branch to use, which outside services are connected, where each feature lives, and how to test it.
+A new chat does **not** remember the previous conversation. Before any work, read this file, stay on the `backend` branch, and follow the rules at the bottom.
 
-Checked on 19 December 2026. The local site, Neon database, owner login, athlete login, schedule APIs, Gemini key, and Resend key all responded successfully at that check.
+This file is the source of truth for branches, outside services, APIs, product rules, and how to test the app. It does not contain secret values. Those stay in `.env`.
+
+Last updated: 22 December 2026. The last pushed handover is commit `d260e77` on `origin/backend` and `origin/frontend`. This working copy of the file is newer than that commit until the security and scale work is committed. The local site was started again on 22 December 2026 and is running at `http://localhost:3000`.
+
+## First message to paste into the new chat
+
+```text
+Read ALL_PROJECT.md first. Stay on the backend branch. Do not commit .env or print secrets. Continue from that file.
+```
 
 ## What this is
 
@@ -13,15 +21,17 @@ Adrenaline Fitness Center is a Next.js web app for coach Anwar Greige and his at
 - The app runs in a browser on a computer or a phone. It is not published on the public internet yet.
 - While developing, it runs at `http://localhost:3000`.
 - A desktop shortcut named `Adrenaline Fitness` opens that address. The shortcut only works while the app is running.
+- The computer can also show a LAN address such as `http://192.168.10.187:3000`. That address is not a public website.
 
 ## How to start again later
 
 1. Open the folder `D:\adrenalinefitnessclub`.
-2. Confirm `.env` exists. It is gitignored. Never commit it and never paste its secret values into chat.
-3. Install packages if `node_modules` is missing: `npm install`.
-4. Start the site: `npm run dev`.
-5. Open `http://localhost:3000` or the desktop shortcut.
-6. If the page loads without the gold gym styling, stop the server, delete the `.next` folder, and run `npm run dev` again.
+2. Confirm the current branch is `backend`: `git branch --show-current`.
+3. Confirm `.env` exists. It is gitignored. Never commit it and never paste its secret values into chat.
+4. Install packages if `node_modules` is missing: `npm install`.
+5. Start the site: `npm run dev`.
+6. Open `http://localhost:3000` or the desktop shortcut.
+7. If the page loads without the gold gym styling, stop the server, delete the `.next` folder, and run `npm run dev` again.
 
 PowerShell on this computer does not support `&&`. Chain commands with `;` and stop on failure:
 
@@ -35,11 +45,11 @@ Repository: `https://github.com/01samber/adrenalinefitnessclub.git`
 
 | Branch | What it is | Tip when this file was written |
 | --- | --- | --- |
-| `backend` | Current working branch. Contains the latest app code. | `0305f8f` Show the next appointment countdown on phones. |
-| `frontend` | Same commit as `backend`. Kept in sync after each finished change. | `0305f8f` |
+| `backend` | Current working branch. Contains the latest app code and this handover. | `d260e77` Add the project handover for the next session. |
+| `frontend` | Same commit as `backend`. Kept in sync after each finished change. | `d260e77` |
 | `main` | Older. Local `main` is ahead of `origin/main` and is behind `backend`. Do not treat `main` as the current product. | local `9876581`, `origin/main` is `9d5f522` |
 
-`backend` and `frontend` currently contain the same code. The app is one Next.js project: pages and API routes live together. There is no separate frontend server.
+`backend` and `frontend` currently contain the same code. The app is one Next.js project: pages and API routes live together. There is no separate frontend server and no separate database branch. Neon is the one shared database for the local app.
 
 When a change is finished and the user asks to update the branches:
 
@@ -52,6 +62,7 @@ Commit author used for this project: `01samber` / `samberberbara01@gmail.com`. S
 
 Recent work already on both `backend` and `frontend`:
 
+- `d260e77` Project handover file.
 - `0305f8f` Phone timetable and next-appointment countdown.
 - `5158b72` Live weekly timetable on both Sessions pages.
 - `e1dac57` Deleting an athlete removes them and their records from the database.
@@ -77,67 +88,100 @@ Recent work already on both `backend` and `frontend`:
 | Email | Resend |
 | Scale screenshots | Google Gemini |
 | Watches | Terra code exists, but Terra is not configured and is not in use |
+| Automation | n8n is not used. Do not add it unless the user asks. |
 
 There is no public OKOK API. Anwar imports a screenshot. Gemini reads the numbers.
 
-## Outside services
+This Next.js version has breaking changes. Before writing app code, read the relevant guide in `node_modules/next/dist/docs/`.
+
+## Outside services and APIs
+
+The app uses its own Next.js API routes under `src/app/api`. Those routes talk to Neon through Prisma. Three outside services are actually in use: Neon, Resend, and Gemini. NextAuth is the login library, not an outside account. Terra is coded and switched off.
 
 ### Neon
 
 - Holds all club data.
-- Connection string is `DATABASE_URL` in `.env`.
-- Prisma reads `.env` only.
+- Provider: Neon PostgreSQL.
+- Database: `neondb`.
+- User: `neondb_owner`.
+- Host used by the app: the Neon pooler host in `DATABASE_URL`. Do not print the password.
+- Connection string is `DATABASE_URL` in `.env`. Prisma reads `.env` only.
 - Apply migrations with `npx prisma migrate deploy`.
 - On 19 December 2026, all 10 migrations were applied and the schema was up to date.
 - Neon can briefly refuse a connection even when the network is up. Retry before changing the host.
 
 ### NextAuth
 
+- Library: `next-auth` 4.24.14, credentials provider, JWT session.
+- Route: `/api/auth/[...nextauth]`.
+- Code: `src/lib/auth.ts`.
 - `NEXTAUTH_SECRET` signs the session.
 - `NEXTAUTH_URL` is `http://localhost:3000`. Phone links in emails will keep pointing at localhost until this becomes the public site address.
+- Frozen users cannot sign in. The message is `Your account is frozen. Please contact the coach or gym owner.`
+- Unverified invited athletes cannot sign in. The message is `Verify your email before signing in. Open the message sent to your email.`
+- The JWT is refreshed from the database on each session read. A browser cannot clear `mustChangePassword` by calling session update.
+- Changing the first password increments `sessionVersion`, so older JWTs stop working.
+- Sign-in is limited to 8 attempts per email in 15 minutes. A missing account still runs a bcrypt compare.
+- `src/proxy.ts` sends unsigned visitors from `/owner` and `/client` pages to login, and sends the wrong role to `/unauthorized`. APIs still check the signed-in user themselves.
 
 ### Resend
 
-- `RESEND_API_KEY` sends the athlete verification email.
+- Purpose: send the athlete verification email.
+- Dashboard: `https://resend.com`.
+- API used by the app: `POST https://api.resend.com/emails`.
+- Auth header: `Authorization: Bearer` plus `RESEND_API_KEY`.
 - `EMAIL_FROM` is `Adrenaline Fitness <onboarding@resend.dev>`.
 - Until a domain is verified in Resend, Resend only delivers to the Resend account's own email address.
 - If the key is missing, the app returns that the email was not sent. It must not crash the profile page.
-- Code: `src/server/services/email.service.ts`.
+- The verification token is 32 random bytes. Only the SHA-256 hash is stored. The link lasts 72 hours.
+- Anwar can send the email again from the athlete profile. That calls `POST /api/owner/clients/[clientId]/verification-email`.
+- The athlete confirms the link at `/verify-email`, which calls `POST /api/auth/verify-email`.
+- Code: `src/server/services/email.service.ts` and `src/server/services/client-access.service.ts`.
 
 ### Gemini
 
-- `GEMINI_API_KEY` lets Anwar import an OKOK International screenshot on Progress.
+- Purpose: read an OKOK International screenshot into the scale labels.
+- Key: `GEMINI_API_KEY` from Google AI Studio.
+- Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`.
 - Models, in order: `gemini-3.5-flash-lite`, then `gemini-3.8-flash`.
 - Request uses header `x-goog-api-key` and camelCase `inlineData` / `mimeType`.
+- Accepted images: JPEG, PNG, WEBP.
+- Only Anwar imports a screenshot, on `/owner/measurements`. Athletes only view their readings on `/client/progress`.
+- Status words stored with a reading: Healthy, High, Perfect. High is gold. Healthy and Perfect are green.
 - Code: `src/server/services/okok-scan.service.ts`.
 - Route: `POST /api/owner/progress/scan`.
+- Do not invent a Gemini key. Do not claim the site pulls the scale from the cloud.
 
 ### Terra
 
-- Code remains in `src/server/services/terra.service.ts` and `POST /api/wearables/terra`.
+- Purpose if it were on: Apple Watch and Samsung Watch totals.
+- Code remains in `src/server/services/terra.service.ts`, `GET /api/client/wearables`, and `POST /api/wearables/terra`.
 - `TERRA_DEV_ID`, `TERRA_API_KEY`, and `TERRA_WEBHOOK_SECRET` are empty.
+- The webhook returns 503 while the secret is empty.
 - Do not turn Terra or n8n back on unless the user asks.
 
 ## Environment variables
 
 Names only. Values stay in `.env`.
 
-| Name | Role |
-| --- | --- |
-| `DATABASE_URL` | Neon Postgres |
-| `NEXTAUTH_SECRET` | Session signing |
-| `NEXTAUTH_URL` | Public base URL used in emails |
-| `GEMINI_API_KEY` | OKOK screenshot reading |
-| `RESEND_API_KEY` | Verification email |
-| `EMAIL_FROM` | Sender shown on the email |
-| `TERRA_DEV_ID` | Unused while empty |
-| `TERRA_API_KEY` | Unused while empty |
-| `TERRA_WEBHOOK_SECRET` | Unused while empty |
-| `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` | Seed only |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Seed only |
-| `SEED_CLIENT_EMAIL` / `SEED_CLIENT_PASSWORD` | Seed only |
+| Name | Role | In use now |
+| --- | --- | --- |
+| `DATABASE_URL` | Neon Postgres | Yes |
+| `NEXTAUTH_SECRET` | Session signing | Yes |
+| `NEXTAUTH_URL` | Base URL used in emails | Yes, still localhost |
+| `GEMINI_API_KEY` | OKOK screenshot reading | Yes |
+| `RESEND_API_KEY` | Verification email | Yes |
+| `EMAIL_FROM` | Sender shown on the email | Yes, test sender |
+| `TERRA_DEV_ID` | Terra | No, empty |
+| `TERRA_API_KEY` | Terra | No, empty |
+| `TERRA_WEBHOOK_SECRET` | Terra | No, empty |
+| `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD` | Seed only | Optional |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Seed only | Optional |
+| `SEED_CLIENT_EMAIL` / `SEED_CLIENT_PASSWORD` | Seed only | Optional |
 
 `.env.example` shows the shape of the file. `.gitignore` ignores `.env*` except `.env.example`.
+
+On 19 December 2026 the live `.env` had Neon, NextAuth, Gemini, and Resend set. Terra keys were empty. The Gemini key could read the configured model, and the Resend key was accepted by Resend. Do not print those values to confirm them again.
 
 ## Test accounts
 
@@ -146,10 +190,10 @@ These seed logins are shown on the local login page in development.
 | Role | Email | First password |
 | --- | --- | --- |
 | Owner | `anwargreige@afc.com` | `1234` |
-| Admin / owner | `admin@afc.com` | `1234` |
+| Admin, stored as owner | `admin@afc.com` | `1234` |
 | Athlete | `client@afc.com` | `1234` |
 
-A newly created athlete always starts with password `1234`, must verify email, then must choose a new password of at least 8 characters that is not `1234`. Existing seed users were already marked verified and are not forced through that first-password screen.
+A newly created athlete always starts with password `1234`, must verify email, then must choose a new password of at least 8 characters that is not `1234`. The server ignores any other temporary password. Existing seed users were already marked verified and are not forced through that first-password screen. After the first login, the athlete is sent to `/client/set-password`.
 
 ## Product rules that must stay
 
@@ -169,8 +213,14 @@ A newly created athlete always starts with password `1234`, must verify email, t
 - Deleting an athlete is a hard delete. It removes the user and their schedule, payments, progress, and alerts. The Squad page has no Deleted bin.
 - Weekly schedule: Monday is 1, Sunday is 7. Times are hourly from 06:00 to 21:00. Duration is 60 minutes.
 - Anwar sees athlete names on the timetable. An athlete sees counts only, plus `You` on their own time.
-- Both can reschedule. Only Anwar can delete a scheduled time.
+- On Sessions, only Anwar can add an athlete to a day and time. The athlete then sees that time on their own Sessions page.
+- Anwar clicks a time on the Sessions grid. An empty time opens Add. A booked time opens Add, Reschedule, and Cancel for the athletes already there.
+- An athlete cannot have more weekly times than the active membership allows. If the plan is 2 sessions a week, adding a third time is refused.
+- Only Anwar can reschedule. Rescheduling moves the existing time. It does not add another day. A 2-day membership still has 2 days after a move. An athlete can see the timetable and cannot move a time.
+- Only Anwar can delete a scheduled time.
+- One athlete cannot hold the same day and hour twice.
 - The countdown uses the next weekly session, or an approved one-off booking if that comes first.
+- Do not invent payments or freeze unrelated athletes.
 
 ## Pages
 
@@ -209,9 +259,9 @@ A newly created athlete always starts with password `1234`, must verify email, t
 | `/client/notifications` | Alerts | Payment and club alerts |
 | `/client/set-password` | | Forced after the first login with `1234` |
 
-## APIs
+## App APIs
 
-All app APIs live under `src/app/api`. Owner routes call `requireOwner`. Athlete routes call `requireClient`.
+All app APIs live under `src/app/api`. Owner routes call `requireOwner`. Athlete routes call `requireClient`. These are the club's own APIs. They are separate from Neon, Resend, and Gemini.
 
 ### Auth
 
@@ -230,7 +280,7 @@ All app APIs live under `src/app/api`. Owner routes call `requireOwner`. Athlete
 | GET, PATCH, DELETE | `/api/owner/clients/[clientId]` | Read, update, or hard-delete an athlete |
 | POST | `/api/owner/clients/[clientId]/freeze` | Freeze |
 | POST | `/api/owner/clients/[clientId]/reactivate` | Reactivate |
-| POST | `/api/owner/clients/[clientId]/verification-email` | Resend verification |
+| POST | `/api/owner/clients/[clientId]/verification-email` | Resend verification through Resend |
 | GET | `/api/owner/clients/[clientId]/measurements` | Athlete measurements |
 | PATCH | `/api/owner/clients/[clientId]/discount` | Private discount |
 | GET, POST | `/api/owner/payments` | Payments |
@@ -246,8 +296,11 @@ All app APIs live under `src/app/api`. Owner routes call `requireOwner`. Athlete
 | POST | `/api/owner/bookings/[bookingId]/approve` | Approve |
 | POST | `/api/owner/bookings/[bookingId]/reject` | Reject |
 | POST | `/api/owner/bookings/[bookingId]/cancel` | Cancel |
-| GET | `/api/owner/schedule` | Weekly list with names |
+| GET, POST | `/api/owner/schedule` | Weekly list with names, or add an athlete to a day and time |
+| GET | `/api/owner/schedule/clients` | Athletes Anwar can still add, with booked and remaining weekly times |
 | GET | `/api/owner/schedule/occupancy` | Who is booked at one day and time |
+| GET | `/api/owner/schedule/slot` | One grid time: booked athletes, session ids, and athletes who can still be added |
+| POST | `/api/owner/schedule/slot` | Add, reschedule, or cancel from a grid click. Body `action` is `add`, `reschedule`, or `cancel` |
 | GET | `/api/owner/schedule/board` | Full live week, names, next appointment |
 | GET | `/api/owner/schedule/next` | Next appointment and time left |
 | PATCH, DELETE | `/api/owner/schedule/[sessionId]` | Move or delete a weekly time |
@@ -267,7 +320,6 @@ All app APIs live under `src/app/api`. Owner routes call `requireOwner`. Athlete
 | GET | `/api/client/schedule/occupancy` | Count only, no names |
 | GET | `/api/client/schedule/board` | Full live week, counts only, no names |
 | GET | `/api/client/schedule/next` | Own next appointment and time left |
-| PATCH | `/api/client/schedule/[sessionId]` | Move own weekly time |
 | GET | `/api/client/measurements` | Own readings |
 | GET | `/api/client/progress` | Own progress |
 | GET | `/api/client/notifications` | Alerts |
@@ -283,6 +335,8 @@ All app APIs live under `src/app/api`. Owner routes call `requireOwner`. Athlete
 ## Schedule behaviour
 
 - Data lives in the `weekly_sessions` table. No extra schedule table was added.
+- One athlete cannot be booked twice at the same day and hour. That unique rule is in the database.
+- Anwar clicks a time on the Sessions board. The slot panel loads `GET /api/owner/schedule/slot`. Add, reschedule, and cancel go through `POST /api/owner/schedule/slot`. The add form is owner-only.
 - Days and times are defined in `src/lib/weekly-schedule.ts`.
 - Beirut clock helpers are in `src/lib/gym-clock.ts`.
 - Board and countdown logic is in `src/server/services/schedule.service.ts`.
@@ -309,12 +363,16 @@ Migrations, oldest first:
 8. `20261218130000_client_email_verification`
 9. `20261218150000_signup_payment_and_weekly_schedule`
 10. `20261218160000_delete_client_removes_records`
+11. `20261221140000_weekly_session_unique_slot`
+12. `20261222100000_session_scale_and_indexes`
 
 Main tables: `User`, `Business`, `ClientProfile`, `Plan`, `Subscription`, `PtSessionPrice`, `Payment`, `PaymentReminder`, `BodyMeasurement`, `ProgressNote`, `FitnessReferenceRange`, `ClientDiscount`, `AthleteProcedure`, `AthleteProcedureStep`, `WearableConnection`, `WearableMetric`, `ScheduleSlot`, `Booking`, `WeeklySession`, `ExerciseCategory`, `WorkoutSession`, `WorkoutExercise`, `AuditLog`, `Notification`.
 
 Athlete-owned rows cascade when the athlete user is deleted. Owner-owned rows and audit actors stay restricted, so deleting an owner would not wipe the audit trail.
 
-On 19 December 2026 the database had 5 active athletes, 1 frozen athlete, 2 owners, 5 plans, and 4 weekly sessions.
+On 19 December 2026 the database had 5 active athletes, 1 frozen athlete, 2 owners, 5 plans, and 4 weekly sessions. Those counts can change if someone uses the app.
+
+On 21 December 2026 the existing active athletes with memberships were placed on the weekly timetable as mock schedule data: Test Client 2 of 3 times, With Plan Client 4, marleine 6, and samer berbara 4. Remaining weekly times on 22 December 2026: Test Client 1 left, With Plan Client 0, marleine 0, samer berbara 0, No Plan Client 0. Shared times on that day: Monday 09:00 has 2, Tuesday 18:00 has 3 (With Plan Client, marleine, and samer berbara), Wednesday 10:00 has 2, Wednesday 18:00 has 2, and Thursday 10:00 has 2. Test Client still has one weekly time free so Add can be tested. No Plan Client has no membership times. George Test stays frozen and is not on the live board. No payments were invented for that mock schedule.
 
 Useful commands:
 
@@ -338,7 +396,7 @@ npm run db:seed
 | Membership month, reminder, unpaid 3-day window | `src/server/services/membership.service.ts` |
 | Creating an athlete, Paid box, weekly times, hard delete | `src/server/services/owner-client.service.ts` |
 | Add-athlete form | `src/app/owner/clients/new/page.tsx`, `src/lib/create-client-form.ts` |
-| Weekly timetable and countdown | `src/server/services/schedule.service.ts`, `src/components/schedule/` |
+| Weekly timetable, add athlete, countdown | `src/server/services/schedule.service.ts`, `src/components/schedule/` |
 | Cash payments | `src/server/services/payment.service.ts` |
 | Verification email | `src/server/services/email.service.ts`, `src/server/services/client-access.service.ts` |
 | OKOK screenshot reading | `src/server/services/okok-scan.service.ts` |
@@ -346,8 +404,11 @@ npm run db:seed
 | Gold dropdown | `src/components/ui/Select.tsx` |
 | Database shape | `prisma/schema.prisma`, then a new folder under `prisma/migrations` |
 | Secrets and service keys | `.env` only |
+| This handover | `ALL_PROJECT.md` |
 
 ## Check that it works
+
+On 21 December 2026 the local site was started again with `npm run dev`. If it is stopped later, start it before testing.
 
 With `npm run dev` running:
 
@@ -367,6 +428,47 @@ Result of the 19 December 2026 check:
 - The Resend key was accepted by Resend.
 - Terra keys were empty, which is expected.
 
+Result of the 21 December 2026 check:
+
+- Login page returned HTTP 200 and the gym CSS loaded.
+- Owner sign-in worked. Control Center, Squad, Payments, Sessions, Progress, and Analytics opened. The owner board returned 112 time slots. The next appointment was Tuesday 18:00 for samer berbara, and the owner timetable showed that athlete's name.
+- Athlete sign-in worked. `/api/client/me` returned 200. The athlete board returned 112 slots, showed counts, and did not include other athletes' names.
+- Neon answered, and all 10 migrations were applied. The database still had 5 active athletes, 1 frozen athlete, 2 owners, 5 plans, and 4 weekly sessions.
+- Phone layout used day buttons. Desktop layout used the Monday-to-Sunday grid.
+- Terra keys were still empty, which is expected.
+
+Later on 21 December 2026, after the Sessions add-athlete work:
+
+- Neon had 11 migrations applied, including the unique weekly slot rule.
+- The live board had mock weekly times for Test Client, With Plan Client, marleine, and samer berbara.
+- Anwar added Test Client to Friday 12:00 from Sessions. Test Client then saw `You` on that time, with counts only and no other athlete names.
+- Adding a fifth time for With Plan Client was refused because that membership already has 4 weekly times.
+- Moving Test Client's Friday time kept the weekly count at 3.
+
+Later on 21 December 2026, after the grid-click slot API:
+
+- Owner `GET /api/owner/schedule/slot` returned Monday 09:00 with 2 athletes, Tuesday 18:00 with 3, and Wednesday 18:00 with 4.
+- Clicking an empty Friday time added Test Client. Reschedule moved that time and kept Test Client at 3 weekly times. Cancel removed it. The mock 2/3/4 times were left in place afterwards.
+- Adding With Plan Client was refused because that membership already has 4 weekly times.
+- Athlete Sessions showed counts and `You`, with no other athlete names. The athlete slot click showed headcount only. `GET /api/owner/schedule/slot` as the athlete returned 403.
+- Phone layout used day buttons. Desktop layout used the Monday-to-Sunday grid.
+
+Later on 21 December 2026, after reschedule became owner-only:
+
+- Athlete Sessions no longer shows Reschedule. Clicking a time shows the headcount only.
+- `PATCH /api/client/schedule/[sessionId]` is gone and returns 404. An athlete `POST /api/owner/schedule/slot` returns 403.
+- Anwar can still reschedule from the Sessions grid on phone and desktop. Moving Test Client from Monday 09:00 to Monday 10:00 and back kept that slot at 2 athletes.
+
+Result of the 22 December 2026 security and scale check:
+
+- Unsigned `/owner/dashboard` and `/client/dashboard` redirected to login. Owner and athlete APIs still returned 401 without a session, and 403 across roles.
+- Login, owner Sessions, Payments search, Memberships, and athlete Sessions worked on phone and desktop. Athlete board responses still had counts and no other athlete names.
+- Remaining weekly times stayed intact: Test Client 2 of 3, and the other planned athletes were full. The Add list offered only Test Client, `2 of 3 weekly times`.
+- Payments now include athlete names from the API, and search looks up the whole ledger.
+- A bounded load check added 200 temporary athletes, listed 206 clients across 3 pages, served 40 concurrent owner requests with 0 failures, then deleted the temporary athletes. The roster returned to 5 active athletes and 1 frozen athlete. No payments were invented and no unrelated athlete was frozen.
+- Neon had 12 migrations applied, including `sessionVersion` and the new lookup indexes.
+- Terra still returned 503 because the webhook secret is empty.
+
 ## Not done yet
 
 - The site is not deployed. Athletes cannot open it from their own phones away from this computer.
@@ -375,13 +477,18 @@ Result of the 19 December 2026 check:
 - There is no installable home-screen app and no offline mode.
 - Terra watch sync is present in code and switched off.
 - `main` is not the branch with the current product.
+- This expanded handover in `ALL_PROJECT.md` is on the computer and is not committed or pushed yet.
+- The first athlete password is still `1234` by product rule. Rate limiting and the forced password change are the controls around that rule.
 
 ## Rules for the next chat
 
+- Read this file before changing code.
 - Work on `backend`, then fast-forward `frontend`, and push those two branches when the user asks to update them.
 - Do not push `main` unless asked.
 - Do not commit `.env` or print Neon, NextAuth, Gemini, or Resend secrets.
 - Do not invent payments, freeze unrelated athletes, or undo the cash-only rules.
 - Do not claim the site reads the OKOK scale from the cloud. Anwar imports a screenshot.
+- Do not turn Terra or n8n back on unless the user asks.
 - After UI changes, check the page in the browser on a phone-sized screen and on a desktop screen.
 - Keep this file updated when a later change alters branches, services, or product rules.
+- If this file and the previous chat disagree, trust the code, the current git branch, and this file after it has been updated.

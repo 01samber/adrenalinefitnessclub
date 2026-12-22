@@ -3,6 +3,7 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import prisma from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { MEMBERSHIP_PAYMENT_MESSAGE } from "@/lib/login-errors";
 import { syncClientMembership } from "@/server/services/membership.service";
 import { loginSchema } from "@/server/validations/auth.validation";
@@ -10,8 +11,46 @@ import { loginSchema } from "@/server/validations/auth.validation";
 const FROZEN_ACCOUNT_MESSAGE =
   "Your account is frozen. Please contact the coach.";
 
+const DUMMY_PASSWORD_HASH =
+  "$2b$12$DCRa1DW4urEnllrXjcWz5e73q.7rbbr20zd7Op606uqo2u1UrjgkC";
+
 function isLoginAllowed(status: UserStatus): boolean {
   return status === UserStatus.ACTIVE;
+}
+
+async function refreshTokenFromDatabase(token: {
+  id?: string;
+  role?: unknown;
+  status?: unknown;
+  mustChangePassword?: boolean;
+  sessionVersion?: number;
+}) {
+  if (!token.id) {
+    return token;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: token.id },
+    select: {
+      role: true,
+      status: true,
+      mustChangePassword: true,
+      sessionVersion: true,
+    },
+  });
+
+  const tokenVersion =
+    typeof token.sessionVersion === "number" ? token.sessionVersion : 0;
+
+  if (!user || user.sessionVersion !== tokenVersion || user.status !== UserStatus.ACTIVE) {
+    return {};
+  }
+
+  token.role = user.role;
+  token.status = user.status;
+  token.mustChangePassword = user.mustChangePassword;
+  token.sessionVersion = user.sessionVersion;
+  return token;
 }
 
 export const authOptions: NextAuthOptions = {
@@ -36,36 +75,21 @@ export const authOptions: NextAuthOptions = {
         });
 
         if (!parsed.success) {
-          if (process.env.NODE_ENV !== "production") {
-            console.log("[auth] credentials validation failed", {
-              receivedEmail: credentials?.email,
-              issues: parsed.error.flatten().fieldErrors,
-            });
-          }
           return null;
         }
 
         const email = parsed.data.email.trim().toLowerCase();
         const password = parsed.data.password;
+        const limit = consumeRateLimit(`login:${email}`, 8, 15 * 60 * 1000);
+        if (!limit.allowed) {
+          return null;
+        }
 
         const user = await prisma.user.findUnique({ where: { email } });
-
-        let passwordMatches = false;
-
-        if (user) {
-          passwordMatches = await verifyPassword(password, user.passwordHash);
-        }
-
-        if (process.env.NODE_ENV !== "production") {
-          console.log("[auth] credentials login attempt", {
-            receivedEmail: credentials?.email,
-            email,
-            userFound: Boolean(user),
-            status: user?.status,
-            role: user?.role,
-            passwordMatches,
-          });
-        }
+        const passwordMatches = await verifyPassword(
+          password,
+          user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+        );
 
         if (!user || !passwordMatches) {
           return null;
@@ -105,24 +129,22 @@ export const authOptions: NextAuthOptions = {
           role: user.role,
           status: user.status,
           mustChangePassword: user.mustChangePassword,
+          sessionVersion: user.sessionVersion,
         };
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger, session }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
         token.status = user.status;
         token.mustChangePassword = Boolean(user.mustChangePassword);
+        token.sessionVersion = user.sessionVersion ?? 0;
       }
 
-      if (trigger === "update" && session && "mustChangePassword" in session) {
-        token.mustChangePassword = Boolean(session.mustChangePassword);
-      }
-
-      return token;
+      return refreshTokenFromDatabase(token);
     },
     async session({ session, token }) {
       if (session.user) {
@@ -130,6 +152,8 @@ export const authOptions: NextAuthOptions = {
         session.user.role = token.role;
         session.user.status = token.status;
         session.user.mustChangePassword = Boolean(token.mustChangePassword);
+        session.user.sessionVersion =
+          typeof token.sessionVersion === "number" ? token.sessionVersion : 0;
       }
 
       return session;

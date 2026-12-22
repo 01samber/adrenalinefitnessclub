@@ -1,10 +1,24 @@
-import { BookingStatus, UserStatus } from "@prisma/client";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/api-errors";
+import {
+  BookingStatus,
+  SubscriptionStatus,
+  UserRole,
+  UserStatus,
+} from "@prisma/client";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "@/lib/api-errors";
 import { gymParts, nextWeeklyWindow } from "@/lib/gym-clock";
 import { SESSION_TIMES, WEEK_DAYS, dayLabel, timeLabel } from "@/lib/weekly-schedule";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/server/services/audit-log.service";
-import type { WeeklySlotInput } from "@/server/validations/schedule.validation";
+import type {
+  AddWeeklySessionInput,
+  SlotActionInput,
+  WeeklySlotInput,
+} from "@/server/validations/schedule.validation";
 
 function slotFilter(dayOfWeek: number, startMinutes: number, excludeSessionId?: string) {
   return {
@@ -65,42 +79,45 @@ export async function listOwnerWeeklySchedule() {
 }
 
 export async function listClientWeeklySchedule(clientId: string) {
-  const rows = await prisma.weeklySession.findMany({
-    where: { client: { status: UserStatus.ACTIVE } },
-    select: { id: true, clientId: true, dayOfWeek: true, startMinutes: true },
-  });
+  const [rows, totals] = await Promise.all([
+    prisma.weeklySession.findMany({
+      where: { clientId },
+      select: { id: true, dayOfWeek: true, startMinutes: true },
+      orderBy: [{ dayOfWeek: "asc" }, { startMinutes: "asc" }],
+    }),
+    prisma.weeklySession.groupBy({
+      by: ["dayOfWeek", "startMinutes"],
+      where: { client: { status: UserStatus.ACTIVE } },
+      _count: { _all: true },
+    }),
+  ]);
 
-  const totals = new Map<string, number>();
-  for (const row of rows) {
-    const key = `${row.dayOfWeek}:${row.startMinutes}`;
-    totals.set(key, (totals.get(key) ?? 0) + 1);
-  }
+  const counts = new Map(
+    totals.map((row) => [`${row.dayOfWeek}:${row.startMinutes}`, row._count._all]),
+  );
 
-  return rows
-    .filter((row) => row.clientId === clientId)
-    .sort((left, right) => left.dayOfWeek - right.dayOfWeek || left.startMinutes - right.startMinutes)
-    .map((row) => ({
-      id: row.id,
-      dayOfWeek: row.dayOfWeek,
-      day: dayLabel(row.dayOfWeek),
-      startMinutes: row.startMinutes,
-      time: timeLabel(row.startMinutes),
-      others: (totals.get(`${row.dayOfWeek}:${row.startMinutes}`) ?? 1) - 1,
-    }));
+  return rows.map((row) => ({
+    id: row.id,
+    dayOfWeek: row.dayOfWeek,
+    day: dayLabel(row.dayOfWeek),
+    startMinutes: row.startMinutes,
+    time: timeLabel(row.startMinutes),
+    others: (counts.get(`${row.dayOfWeek}:${row.startMinutes}`) ?? 1) - 1,
+  }));
 }
 
 async function assertOwnSlotIsFree(
   clientId: string,
   dayOfWeek: number,
   startMinutes: number,
-  excludeSessionId: string,
+  excludeSessionId?: string,
 ) {
   const clash = await prisma.weeklySession.findFirst({
     where: {
       clientId,
       dayOfWeek,
       startMinutes,
-      id: { not: excludeSessionId },
+      ...(excludeSessionId ? { id: { not: excludeSessionId } } : {}),
     },
   });
 
@@ -109,25 +126,206 @@ async function assertOwnSlotIsFree(
   }
 }
 
+async function weeklyAllowance(clientId: string) {
+  const subscription = await prisma.subscription.findFirst({
+    where: { clientId, status: SubscriptionStatus.ACTIVE },
+    include: { plan: { select: { sessionsPerWeek: true, name: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return subscription?.plan ?? null;
+}
+
+export async function listSchedulableClients() {
+  const clients = await prisma.user.findMany({
+    where: { role: UserRole.CLIENT, status: UserStatus.ACTIVE },
+    select: {
+      id: true,
+      fullName: true,
+      weeklySessions: { select: { id: true } },
+      subscriptions: {
+        where: { status: SubscriptionStatus.ACTIVE },
+        select: { plan: { select: { sessionsPerWeek: true, name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
+    orderBy: { fullName: "asc" },
+  });
+
+  return clients.map((client) => {
+    const plan = client.subscriptions[0]?.plan ?? null;
+    const booked = client.weeklySessions.length;
+    const sessionsPerWeek = plan?.sessionsPerWeek ?? 0;
+    return {
+      id: client.id,
+      fullName: client.fullName,
+      planName: plan?.name ?? null,
+      sessionsPerWeek,
+      booked,
+      remaining: Math.max(0, sessionsPerWeek - booked),
+    };
+  });
+}
+
+export async function getOwnerScheduleSlot(dayOfWeek: number, startMinutes: number) {
+  const occupancy = await slotOccupancy(dayOfWeek, startMinutes, { includeNames: true });
+  const rows = await prisma.weeklySession.findMany({
+    where: slotFilter(dayOfWeek, startMinutes),
+    include: { client: { select: { id: true, fullName: true } } },
+    orderBy: { client: { fullName: "asc" } },
+  });
+  const roster = await listSchedulableClients();
+  const bookedIds = new Set(rows.map((row) => row.clientId));
+
+  return {
+    dayOfWeek,
+    day: dayLabel(dayOfWeek),
+    startMinutes,
+    time: timeLabel(startMinutes),
+    count: occupancy.count,
+    athletes: rows.map((row) => {
+      const client = roster.find((item) => item.id === row.client.id);
+      return {
+        id: row.client.id,
+        fullName: row.client.fullName,
+        sessionId: row.id,
+        booked: client?.booked ?? 0,
+        sessionsPerWeek: client?.sessionsPerWeek ?? 0,
+      };
+    }),
+    available: roster.filter((client) => client.remaining > 0 && !bookedIds.has(client.id)),
+  };
+}
+
+export async function applyOwnerSlotAction(input: SlotActionInput, actorUserId: string) {
+  if (input.action === "add") {
+    const created = await addWeeklySession(
+      {
+        clientId: input.clientId,
+        dayOfWeek: input.dayOfWeek,
+        startMinutes: input.startMinutes,
+      },
+      actorUserId,
+    );
+    const slot = await getOwnerScheduleSlot(input.dayOfWeek, input.startMinutes);
+    return { action: input.action, session: created, slot };
+  }
+
+  if (input.action === "reschedule") {
+    const moved = await rescheduleWeeklySession(
+      input.sessionId,
+      { dayOfWeek: input.dayOfWeek, startMinutes: input.startMinutes },
+      { userId: actorUserId, role: "OWNER" },
+    );
+    const slot = await getOwnerScheduleSlot(moved.dayOfWeek, moved.startMinutes);
+    return { action: input.action, session: moved, slot };
+  }
+
+  const session = await prisma.weeklySession.findUnique({ where: { id: input.sessionId } });
+  if (!session) {
+    throw new NotFoundError("Training time not found");
+  }
+  const cancelled = await deleteWeeklySession(input.sessionId, actorUserId);
+  const slot = await getOwnerScheduleSlot(session.dayOfWeek, session.startMinutes);
+  return { action: input.action, session: cancelled, slot };
+}
+
+export async function addWeeklySession(input: AddWeeklySessionInput, actorUserId: string) {
+  const client = await prisma.user.findFirst({
+    where: { id: input.clientId, role: UserRole.CLIENT },
+    select: { id: true, status: true, fullName: true },
+  });
+
+  if (!client) {
+    throw new NotFoundError("Athlete not found");
+  }
+  if (client.status !== UserStatus.ACTIVE) {
+    throw new ValidationError("Only an active athlete can be added to the schedule.");
+  }
+
+  const plan = await weeklyAllowance(client.id);
+  if (!plan) {
+    throw new ValidationError("This athlete needs an active membership before a weekly time can be added.");
+  }
+
+  const booked = await prisma.weeklySession.count({ where: { clientId: client.id } });
+  if (booked >= plan.sessionsPerWeek) {
+    throw new ValidationError(
+      `${client.fullName} already has ${plan.sessionsPerWeek} weekly times. Reschedule one of those times instead of adding another day.`,
+    );
+  }
+
+  await assertOwnSlotIsFree(client.id, input.dayOfWeek, input.startMinutes);
+
+  try {
+    const created = await prisma.weeklySession.create({
+      data: {
+        clientId: client.id,
+        dayOfWeek: input.dayOfWeek,
+        startMinutes: input.startMinutes,
+        durationMinutes: 60,
+      },
+    });
+
+    await createAuditLog({
+      actorUserId,
+      action: "weekly_session.created",
+      entityType: "WeeklySession",
+      entityId: created.id,
+      metadata: {
+        clientId: client.id,
+        dayOfWeek: input.dayOfWeek,
+        startMinutes: input.startMinutes,
+      },
+    });
+
+    return {
+      id: created.id,
+      clientId: created.clientId,
+      dayOfWeek: created.dayOfWeek,
+      startMinutes: created.startMinutes,
+      booked: booked + 1,
+      sessionsPerWeek: plan.sessionsPerWeek,
+    };
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      throw new ConflictError("This athlete already trains at that day and time.");
+    }
+    throw error;
+  }
+}
+
 export async function rescheduleWeeklySession(
   sessionId: string,
   input: WeeklySlotInput,
   actor: { userId: string; role: "OWNER" | "CLIENT" },
 ) {
+  if (actor.role !== "OWNER") {
+    throw new ForbiddenError("Only the coach can reschedule a training time.");
+  }
+
   const session = await prisma.weeklySession.findUnique({ where: { id: sessionId } });
   if (!session) {
     throw new NotFoundError("Training time not found");
   }
-  if (actor.role === "CLIENT" && session.clientId !== actor.userId) {
-    throw new ForbiddenError("You can only change your own training time.");
-  }
 
   await assertOwnSlotIsFree(session.clientId, input.dayOfWeek, input.startMinutes, session.id);
 
+  const before = await prisma.weeklySession.count({ where: { clientId: session.clientId } });
   const updated = await prisma.weeklySession.update({
     where: { id: session.id },
     data: { dayOfWeek: input.dayOfWeek, startMinutes: input.startMinutes },
   });
+  const after = await prisma.weeklySession.count({ where: { clientId: session.clientId } });
+  if (after !== before) {
+    throw new ValidationError("Rescheduling must keep the same number of weekly times.");
+  }
 
   await createAuditLog({
     actorUserId: actor.userId,

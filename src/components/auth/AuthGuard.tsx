@@ -25,6 +25,11 @@ export function AuthGuard({ requiredRole, children }: AuthGuardProps) {
       return;
     }
 
+    if (session.user.status === "FROZEN") {
+      router.replace("/login");
+      return;
+    }
+
     if (needsPassword && !onPasswordPage) {
       router.replace("/client/set-password");
       return;
@@ -39,7 +44,7 @@ export function AuthGuard({ requiredRole, children }: AuthGuardProps) {
     return <LoadingState fullScreen message="Verifying session..." />;
   }
 
-  if (!session?.user) {
+  if (!session?.user || session.user.status === "FROZEN") {
     return <LoadingState fullScreen message="Redirecting to login..." />;
   }
 
