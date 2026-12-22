@@ -4,7 +4,7 @@ A new chat does **not** remember the previous conversation. Before any work, rea
 
 This file is the source of truth for branches, outside services, APIs, product rules, and how to test the app. It does not contain secret values. Those stay in `.env`.
 
-Last updated: 22 December 2026. The last pushed handover is commit `d260e77` on `origin/backend` and `origin/frontend`. This working copy of the file is newer than that commit until the security and scale work is committed. The local site was started again on 22 December 2026 and is running at `http://localhost:3000`.
+Last updated: 22 December 2026. The last pushed handover is commit `91a8952` on `origin/backend` and `origin/frontend`. The local site was started again on 22 December 2026 and is running at `http://localhost:3000`.
 
 ## First message to paste into the new chat
 
@@ -45,8 +45,8 @@ Repository: `https://github.com/01samber/adrenalinefitnessclub.git`
 
 | Branch | What it is | Tip when this file was written |
 | --- | --- | --- |
-| `backend` | Current working branch. Contains the latest app code and this handover. | `d260e77` Add the project handover for the next session. |
-| `frontend` | Same commit as `backend`. Kept in sync after each finished change. | `d260e77` |
+| `backend` | Current working branch. Contains the latest app code and this handover. | `91a8952` Harden login and sessions, keep owner-only schedule changes, and make the club usable past 200 athletes. |
+| `frontend` | Same commit as `backend`. Kept in sync after each finished change. | `91a8952` |
 | `main` | Older. Local `main` is ahead of `origin/main` and is behind `backend`. Do not treat `main` as the current product. | local `9876581`, `origin/main` is `9d5f522` |
 
 `backend` and `frontend` currently contain the same code. The app is one Next.js project: pages and API routes live together. There is no separate frontend server and no separate database branch. Neon is the one shared database for the local app.
@@ -62,6 +62,7 @@ Commit author used for this project: `01samber` / `samberberbara01@gmail.com`. S
 
 Recent work already on both `backend` and `frontend`:
 
+- `91a8952` Security, session, and 200-athlete scale fixes, plus owner-only schedule changes.
 - `d260e77` Project handover file.
 - `0305f8f` Phone timetable and next-appointment countdown.
 - `5158b72` Live weekly timetable on both Sessions pages.
@@ -477,7 +478,6 @@ Result of the 22 December 2026 security and scale check:
 - There is no installable home-screen app and no offline mode.
 - Terra watch sync is present in code and switched off.
 - `main` is not the branch with the current product.
-- This expanded handover in `ALL_PROJECT.md` is on the computer and is not committed or pushed yet.
 - The first athlete password is still `1234` by product rule. Rate limiting and the forced password change are the controls around that rule.
 
 ## Rules for the next chat
