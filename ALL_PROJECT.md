@@ -4,7 +4,7 @@ A new chat does **not** remember the previous conversation. Before any work, rea
 
 This file is the source of truth for branches, outside services, APIs, product rules, and how to test the app. It does not contain secret values. Those stay in `.env`.
 
-Last updated: 23 December 2026. The last pushed handover is commit `ba8859d` on `origin/backend` and `origin/frontend`. The local site is running at `http://localhost:3000`.
+Last updated: 23 December 2026. `backend` and `frontend` share the same tip after the 23 December pentest. The local site is running at `http://localhost:3000`.
 
 ## First message to paste into the new chat
 
@@ -45,8 +45,8 @@ Repository: `https://github.com/01samber/adrenalinefitnessclub.git`
 
 | Branch | What it is | Tip when this file was written |
 | --- | --- | --- |
-| `backend` | Current working branch. Contains the latest app code and this handover. | `ba8859d` Keep the handover tip in sync with backend. |
-| `frontend` | Same commit as `backend`. Kept in sync after each finished change. | `ba8859d` |
+| `backend` | Current working branch. Contains the latest app code and this handover. | Same tip as `frontend` after the 23 December pentest. |
+| `frontend` | Same commit as `backend`. Kept in sync after each finished change. | Same tip as `backend`. |
 | `main` | Older. Local `main` is ahead of `origin/main` and is behind `backend`. Do not treat `main` as the current product. | local `9876581`, `origin/main` is `9d5f522` |
 
 `backend` and `frontend` currently contain the same code. The app is one Next.js project: pages and API routes live together. There is no separate frontend server and no separate database branch. Neon is the one shared database for the local app.
@@ -62,7 +62,6 @@ Commit author used for this project: `01samber` / `samberberbara01@gmail.com`. S
 
 Recent work already on both `backend` and `frontend`:
 
-- `ba8859d` Project handover after the 23 December pentest.
 - `5f6aa81` Concurrent lag fixes, Neon pooler settings, and the 23 December pentest.
 - `430893e` Project handover after the 22 December security and scale check.
 - `91a8952` Security, session, and 200-athlete scale fixes, plus owner-only schedule changes.
