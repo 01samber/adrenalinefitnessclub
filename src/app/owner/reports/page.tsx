@@ -18,7 +18,7 @@ interface PlanPrice {
   sessionsPerWeek: number;
   monthlyPrice: string;
   currency: string;
-  isActive: boolean;
+  status: "ACTIVE" | "INACTIVE";
 }
 
 interface AnalyticsData {
@@ -122,7 +122,7 @@ function OwnerAnalyticsContent() {
                   <div>
                     <p className="font-medium text-afc-white">{plan.name}</p>
                     <p className="text-xs text-afc-soft-grey">
-                      {plan.sessionsPerWeek} sessions / week · {plan.isActive ? "Active" : "Hidden"}
+                      {plan.sessionsPerWeek} sessions / week · {plan.status === "ACTIVE" ? "Active" : "Hidden"}
                     </p>
                   </div>
                   <Input

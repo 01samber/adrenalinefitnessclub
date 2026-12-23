@@ -220,6 +220,15 @@ export interface ClientMeasurement {
   updatedAt: string;
 }
 
+export interface ClientWeeklySession {
+  id: string;
+  dayOfWeek: number;
+  startMinutes: number;
+  durationMinutes: number;
+  day: string;
+  time: string;
+}
+
 export interface ClientBooking {
   id: string;
   clientId: string;
@@ -255,6 +264,7 @@ export interface OwnerClientDetail {
   payments: ClientPayment[];
   measurements: ClientMeasurement[];
   bookings: ClientBooking[];
+  weeklySessions: ClientWeeklySession[];
   progressNotes: ClientProgressNote[];
 }
 
@@ -432,6 +442,7 @@ export interface ClientMeData {
   coachAssessment: string | null;
   upcomingBookings: ClientBooking[];
   recentBookings: ClientBooking[];
+  weeklySessions: ClientWeeklySession[];
   recentPayments: ClientPayment[];
   recentBodyMeasurements: ClientMeasurement[];
   progressNotes: ClientProgressNote[];

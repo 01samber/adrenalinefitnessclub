@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CancelSubscriptionConfirmModal } from "@/components/owner/CancelSubscriptionConfirmModal";
 import { CreateSubscriptionModal } from "@/components/owner/CreateSubscriptionModal";
@@ -214,11 +213,14 @@ export function SubscriptionManagementPanel({
           </Button>
         ) : null}
 
-        <Link href={`/owner/subscriptions?clientId=${clientId}`} className="w-full sm:w-auto">
-          <Button type="button" variant="ghost" size="md" className="min-h-[44px] w-full">
-            Open membership workspace
-          </Button>
-        </Link>
+        <Button
+          href={`/owner/subscriptions?clientId=${clientId}`}
+          variant="ghost"
+          size="md"
+          className="min-h-[44px] w-full sm:w-auto"
+        >
+          Open membership workspace
+        </Button>
       </div>
 
       <CreateSubscriptionModal

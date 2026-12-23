@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ApiClientError, apiPost } from "@/lib/api-client";
@@ -45,10 +44,10 @@ export default function VerifyEmailPage() {
       <div className="w-full max-w-md">
         <Card title="Email verification" subtitle="Adrenaline Fitness">
           <p className="text-sm text-afc-light-grey">{message}</p>
-          {status === "done" ? (
-            <Link href="/login" className="mt-5 inline-block">
-              <Button>Sign in</Button>
-            </Link>
+          {status !== "working" ? (
+            <Button href="/login" className="mt-5">
+              Sign in
+            </Button>
           ) : null}
         </Card>
       </div>

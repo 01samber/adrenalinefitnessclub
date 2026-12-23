@@ -1,5 +1,4 @@
 import { PlayerCard } from "@/components/ui/PlayerCard";
-import { LiveStatusBadge } from "@/components/ui/StatCard";
 import {
   formatClientDate,
   subscriptionStatusVariant,
@@ -40,13 +39,9 @@ export function ClientHeroCard({ data }: ClientHeroCardProps) {
 
   return (
     <div className="afc-client-hero space-y-4 p-5 sm:p-6">
-      <div className="relative z-[1] flex flex-wrap items-center gap-2">
-        <LiveStatusBadge label="LIVE DATA" />
-      </div>
       <div className="relative z-[1]">
       <PlayerCard
         name={data.user.fullName}
-        subtitle={data.profile?.fitnessGoal ? `Goal · ${data.profile.fitnessGoal}` : undefined}
         role="Athlete"
         statusBadge={
           subscription

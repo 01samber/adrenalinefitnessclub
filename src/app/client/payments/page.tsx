@@ -9,6 +9,7 @@ import { HeroBand } from "@/components/ui/HeroBand";
 import { apiGet } from "@/lib/api-client";
 import { clientSidebarItems } from "@/lib/client-sidebar";
 import { formatClientCurrency, formatClientDate } from "@/lib/client-utils";
+import { countLabel } from "@/lib/count-label";
 
 interface PaymentRow {
   id: string;
@@ -61,7 +62,7 @@ function ClientPaymentsContent() {
             headline="Your cash payments."
             detail="The amount follows the membership Anwar chose for you, including a private discount and a PT integrated session when that membership includes one."
           />
-          <Card title="Payment history" subtitle={loading ? "Loading…" : `${items.length} records`}>
+          <Card title="Payment history" subtitle={loading ? "Loading…" : countLabel(items.length, "record")}>
             {items.length ? (
               <ul className="space-y-3 text-sm">
                 {items.map((item) => (

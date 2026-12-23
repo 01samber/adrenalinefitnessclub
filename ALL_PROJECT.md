@@ -4,7 +4,7 @@ A new chat does **not** remember the previous conversation. Before any work, rea
 
 This file is the source of truth for branches, outside services, APIs, product rules, and how to test the app. It does not contain secret values. Those stay in `.env`.
 
-Last updated: 23 December 2026. `backend` and `frontend` share the same tip after the 23 December pentest. The local site is running at `http://localhost:3000`.
+Last updated: 23 December 2026. The local site is running at `http://localhost:3000`. A UI check cleaned the pages and made session counts follow the weekly timetable. A backend and database check confirmed the APIs match Neon.
 
 ## First message to paste into the new chat
 
@@ -224,7 +224,11 @@ A newly created athlete always starts with password `1234`, must verify email, t
 - Only Anwar can reschedule. Rescheduling moves the existing time. It does not add another day. A 2-day membership still has 2 days after a move. An athlete can see the timetable and cannot move a time.
 - Only Anwar can delete a scheduled time.
 - One athlete cannot hold the same day and hour twice.
-- The countdown uses the next weekly session, or an approved one-off booking if that comes first.
+- The countdown uses the next weekly session, or an approved one-off booking if that comes first. The countdown lives in the page shell. Sessions does not repeat it.
+- Control Center upcoming sessions count remaining weekly times this gym week, plus approved one-off bookings still ahead. Completed sessions this month count weekly times that have already ended this gym month, plus completed one-off bookings.
+- Analytics sessions this month count weekly occurrences in the gym month, plus one-off bookings in that month.
+- The athlete dashboard and athlete profile show weekly times. One-off bookings stay separate.
+- Club pages do not show API path chips.
 - Do not invent payments or freeze unrelated athletes.
 
 ## Pages
@@ -287,7 +291,7 @@ All app APIs live under `src/app/api`. Owner routes call `requireOwner`. Athlete
 | POST | `/api/owner/clients/[clientId]/freeze` | Freeze |
 | POST | `/api/owner/clients/[clientId]/reactivate` | Reactivate |
 | POST | `/api/owner/clients/[clientId]/verification-email` | Resend verification through Resend |
-| GET | `/api/owner/clients/[clientId]/measurements` | Athlete measurements |
+| POST | `/api/owner/clients/[clientId]/measurements` | Save an athlete measurement |
 | PATCH | `/api/owner/clients/[clientId]/discount` | Private discount |
 | GET, POST | `/api/owner/payments` | Payments |
 | PATCH | `/api/owner/payments/[paymentId]/status` | Mark cash paid or unpaid |
@@ -484,6 +488,26 @@ Result of the 23 December 2026 pentest and concurrency check:
 - Prisma uses the Neon pooler with `connection_limit=30` and `pgbouncer=true`. `/api/health` confirmed the pooler host.
 - There is still no HTTP load balancer, because the site is not deployed.
 - A first uncached read can still take a few seconds because Neon is in us-east-1. Concurrent users then share the short caches.
+
+Result of the 23 December 2026 UI and function check:
+
+- Public, owner, and athlete pages were walked on desktop 1440×900 and phone 390×844. Login, sign-out, role redirect, Squad, Sessions add/reschedule/cancel, PT price, Add Client, athlete profile, payments, and the live timetable all worked.
+- Athlete Sessions still showed counts and `You`, with no other athlete names. Owner Sessions still showed names.
+- Pages had no horizontal overflow on either screen size.
+- After the cleanup, Control Center, Analytics, the athlete dashboard, and the athlete profile count weekly times. API chips, the second Sessions countdown, the duplicate athlete goal line, nested link-and-button controls, unnamed dropdowns, and `1 records` / `1 sessions` copy were removed.
+- A later pass the same day removed the leftover Add Client API chip, made empty filter menus say All statuses / All athletes / All plans, showed Analytics plans as Active, filled the empty Squad momentum card, stopped the duplicate LIVE DATA badge, and added a Sign in button when a verification link is missing.
+- A final pass the same day gave the owner Progress page coach-facing OKOK steps, and sent an athlete who already chose a password away from the first-time set-password page.
+- Test data quirks were left as they are: Test Client next billing 1 December 2025, latest weight 21 kg, duplicate 21 June 2026 readings, and assessment `asdsa`.
+
+Result of the 23 December 2026 backend and database check:
+
+- The working branch is `backend`. `/api/health` returned ok through the Neon pooler. All 12 migrations are applied.
+- Neon had 2 owners, 6 athletes, 5 active, 1 frozen, 5 active plans, 16 weekly times, and 18 cash payments. No payment used another method. Weekly slots had no duplicates and no orphan rows. George Test is frozen and is not on the live board.
+- Dashboard, Analytics, Squad, Payments, and the athlete profile matched those database counts: squad 6, cash this month $75, unpaid 3, overdue 5, upcoming sessions 7, completed sessions 54, Analytics sessions this month 74.
+- Unsigned owner and athlete pages redirected to login. Unsigned APIs returned 401. Cross-role APIs returned 403. Athlete board returned 112 slots, marked Test Client’s Monday 09:00 and Wednesday 18:00 as theirs, and did not include other athlete names.
+- Owner add, reschedule, and cancel on Friday restored Test Client to 2 of 3 weekly times. Adding a fifth time for With Plan Client was refused. Terra stayed 503. A non-image OKOK upload returned 400.
+- A JSON body on the OKOK scan route had returned 500. That route now returns 400 and asks for a screenshot.
+- Stored data left unchanged: marleine’s assigned plan is 4 sessions a week while the active membership is 6; Test Client and With Plan Client have an active membership with no end date.
 
 ## Not done yet
 

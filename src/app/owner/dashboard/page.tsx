@@ -102,11 +102,6 @@ function OwnerDashboardContent() {
             }
             live
             liveLabel="LIVE CLUB DATA"
-            footer={
-              <code className="afc-hero-band__api-chip">
-                GET /api/owner/dashboard
-              </code>
-            }
           />
 
           <section>
@@ -193,7 +188,11 @@ function OwnerDashboardContent() {
               subtitle="Athlete growth trend based on new sign-ups this month"
               headerAction={<GrowthTrendBadge trend={data.clientGrowthTrend} />}
               className="afc-animate-enter"
-            />
+            >
+              <p className="text-sm leading-relaxed text-afc-soft-grey">
+                {clientGrowthTrendDetail(data.clientGrowthTrend)}
+              </p>
+            </Card>
           ) : null}
           </div>
         </div>

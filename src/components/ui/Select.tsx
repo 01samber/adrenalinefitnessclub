@@ -44,8 +44,10 @@ function getSelectedLabel(
   options: SelectOption[],
   placeholder: string,
 ) {
+  const match = options.find((option) => option.value === value);
+  if (match) return match.label;
   if (!value) return placeholder;
-  return options.find((option) => option.value === value)?.label ?? placeholder;
+  return placeholder;
 }
 
 export function Select({
@@ -63,6 +65,7 @@ export function Select({
   usePlaceholderOption = true,
 }: SelectProps) {
   const selectId = id ?? `select-${slugifyLabel(label)}`;
+  const labelId = `${selectId}-label`;
   const listboxId = `${selectId}-listbox`;
   const errorId = error ? `${selectId}-error` : undefined;
   const hintId = hint && !error ? `${selectId}-hint` : undefined;
@@ -77,7 +80,8 @@ export function Select({
   const menuRef = useRef<HTMLUListElement>(null);
 
   const selectedLabel = getSelectedLabel(value, options, placeholder);
-  const hasValue = Boolean(value);
+  const hasValue =
+    options.some((option) => option.value === value) || Boolean(value);
 
   const closeMenu = useCallback(() => {
     setOpen(false);
@@ -283,7 +287,7 @@ export function Select({
 
   return (
     <div className={fieldClassName} ref={rootRef}>
-      <label htmlFor={selectId} className="afc-select-field__label">
+      <label id={labelId} htmlFor={selectId} className="afc-select-field__label">
         {label}
         {required ? <span className="afc-select-field__required">*</span> : null}
       </label>
@@ -327,6 +331,7 @@ export function Select({
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={listboxId}
+          aria-labelledby={labelId}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           disabled={disabled}

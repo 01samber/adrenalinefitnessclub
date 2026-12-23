@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { ClientStatusActions } from "@/components/owner/ClientStatusActions";
@@ -579,9 +578,6 @@ function ClientsContent() {
           detail={rosterDetail}
           live
           liveLabel="LIVE ROSTER"
-          footer={
-            <code className="afc-hero-band__api-chip">GET /api/owner/clients</code>
-          }
         />
 
         {successMessage ? (
@@ -694,11 +690,9 @@ function ClientsContent() {
               >
                 Refresh
               </Button>
-              <Link href="/owner/clients/new">
-                <Button type="button" variant="primary" size="md">
-                  Add Client
-                </Button>
-              </Link>
+              <Button href="/owner/clients/new" variant="primary" size="md">
+                Add Client
+              </Button>
             </div>
           </div>
         </Card>

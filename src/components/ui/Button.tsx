@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ButtonHTMLAttributes } from "react";
 
 type ButtonVariant =
@@ -13,6 +14,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   fullWidth?: boolean;
   loading?: boolean;
+  href?: string;
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -42,17 +44,14 @@ export function Button({
   className = "",
   disabled,
   children,
+  href,
+  type = "button",
   ...props
 }: ButtonProps) {
   const isDisabled = disabled || loading;
-
-  return (
-    <button
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${fullWidth ? "w-full" : ""} ${className}`}
-      disabled={isDisabled}
-      aria-busy={loading}
-      {...props}
-    >
+  const classes = `inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${fullWidth ? "w-full" : ""} ${className}`;
+  const content = (
+    <>
       {loading ? (
         <span
           className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
@@ -60,6 +59,34 @@ export function Button({
         />
       ) : null}
       {children}
+    </>
+  );
+
+  if (href) {
+    if (isDisabled) {
+      return (
+        <span className={`${classes} cursor-not-allowed opacity-50`} aria-disabled="true">
+          {content}
+        </span>
+      );
+    }
+
+    return (
+      <Link href={href} className={classes}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type={type}
+      className={classes}
+      disabled={isDisabled}
+      aria-busy={loading}
+      {...props}
+    >
+      {content}
     </button>
   );
 }

@@ -5,6 +5,10 @@ import {
   UserStatus,
 } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import {
+  countCompletedWeeklySessionsThisMonth,
+  countUpcomingWeeklySessions,
+} from "@/lib/weekly-occurrences";
 import { endOfMonth, startOfMonth } from "@/server/utils/dates";
 
 export type ClientGrowthTrend = "INCREASING" | "STABLE" | "DECLINING";
@@ -54,6 +58,7 @@ async function buildOwnerDashboardSummary() {
     completedBookingsThisMonth,
     newClientsThisMonth,
     newClientsPreviousMonth,
+    weeklySessions,
   ] = await Promise.all([
     prisma.user.count({ where: { role: UserRole.CLIENT } }),
     prisma.user.count({
@@ -99,6 +104,10 @@ async function buildOwnerDashboardSummary() {
         createdAt: { gte: previousMonthStart, lte: previousMonthEnd },
       },
     }),
+    prisma.weeklySession.findMany({
+      where: { client: { status: UserStatus.ACTIVE } },
+      select: { dayOfWeek: true, startMinutes: true, durationMinutes: true },
+    }),
   ]);
 
   let clientGrowthTrend: ClientGrowthTrend = "STABLE";
@@ -116,8 +125,11 @@ async function buildOwnerDashboardSummary() {
     totalRevenueThisMonth: Number(revenueAgg._sum.amount ?? 0),
     unpaidPaymentsCount,
     overduePaymentsCount,
-    upcomingBookingsCount,
-    completedBookingsThisMonth,
+    upcomingBookingsCount:
+      upcomingBookingsCount + countUpcomingWeeklySessions(weeklySessions, now),
+    completedBookingsThisMonth:
+      completedBookingsThisMonth +
+      countCompletedWeeklySessionsThisMonth(weeklySessions, now),
     newClientsThisMonth,
     clientGrowthTrend,
   };

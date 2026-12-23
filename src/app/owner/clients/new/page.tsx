@@ -264,13 +264,6 @@ function CreateClientContent() {
             Back to squad
           </Link>
 
-          <div className="afc-glass inline-flex w-fit items-center gap-2 rounded-full border border-afc-border-grey/80 px-3 py-1.5">
-            <span className="afc-status-pulse shrink-0" aria-hidden />
-            <span className="text-xs text-afc-soft-grey">
-              Squad registration ·{" "}
-              <code className="font-mono text-afc-green">POST /api/owner/clients</code>
-            </span>
-          </div>
         </div>
 
         <div className="afc-onboarding-hero hidden min-[480px]:block">
@@ -681,17 +674,15 @@ function CreateClientContent() {
                 >
                   {loading ? "Creating athlete..." : "Create athlete profile"}
                 </Button>
-                <Link href="/owner/clients">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="lg"
-                    fullWidth
-                    disabled={loading}
-                  >
-                    Cancel
-                  </Button>
-                </Link>
+                <Button
+                  href="/owner/clients"
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
+                  disabled={loading}
+                >
+                  Cancel
+                </Button>
               </div>
             </div>
           </aside>

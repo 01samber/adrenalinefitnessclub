@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
@@ -22,6 +21,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { StatCard } from "@/components/ui/StatCard";
 import { ApiClientError, apiGet, apiPatch } from "@/lib/api-client";
+import { countLabel } from "@/lib/count-label";
 import { loadAllOwnerClients } from "@/lib/owner-client-pages";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import {
@@ -67,11 +67,9 @@ function SubscriptionActions({
 }) {
   return (
     <div className="afc-subscription-actions">
-      <Link href={`/owner/clients/${subscription.clientId}`}>
-        <Button type="button" variant="ghost" size="sm" className="min-h-[44px]">
-          Open profile
-        </Button>
-      </Link>
+      <Button href={`/owner/clients/${subscription.clientId}`} variant="ghost" size="sm" className="min-h-[44px]">
+        Open profile
+      </Button>
       {subscription.inRenewalWindow ? (
         <Button
           type="button"
@@ -446,16 +444,11 @@ function SubscriptionsContent() {
                 headline="Membership control — manage plans, billing dates, and athlete subscription status."
                 detail={
                   pagination
-                    ? `${summaryLabelText} — page ${pagination.page} of ${Math.max(pagination.totalPages, 1)} (${pagination.total} record${pagination.total === 1 ? "" : "s"}).`
+                    ? `${summaryLabelText} — page ${pagination.page} of ${Math.max(pagination.totalPages, 1)} (${countLabel(pagination.total, "record")}).`
                     : "Membership workspace ready for review."
                 }
                 live
                 liveLabel="LIVE MEMBERSHIPS"
-                footer={
-                  <code className="afc-hero-band__api-chip">
-                    GET /api/owner/subscriptions
-                  </code>
-                }
               />
 
               {successMessage ? (

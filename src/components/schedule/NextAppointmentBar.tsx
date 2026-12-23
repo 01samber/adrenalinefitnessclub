@@ -40,6 +40,7 @@ function athleteLine(appointment: NextAppointment, mode: "owner" | "client") {
 
 export function NextAppointmentBar({ mode }: { mode: "owner" | "client" }) {
   const [payload, setPayload] = useState<NextAppointmentResponse | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -49,9 +50,15 @@ export function NextAppointmentBar({ mode }: { mode: "owner" | "client" }) {
     async function load() {
       try {
         const result = await apiGet<NextAppointmentResponse>(path);
-        if (!cancelled) setPayload(result);
+        if (!cancelled) {
+          setPayload(result);
+          setLoaded(true);
+        }
       } catch {
-        if (!cancelled) setPayload(null);
+        if (!cancelled) {
+          setPayload(null);
+          setLoaded(true);
+        }
       }
     }
 
@@ -78,9 +85,11 @@ export function NextAppointmentBar({ mode }: { mode: "owner" | "client" }) {
           {appointment?.status === "now" ? "Happening now" : "Next appointment"}
         </p>
         <p className="afc-next-appointment__when">
-          {appointment
-            ? `${appointment.dayLabel} ${appointment.timeLabel}`
-            : "No upcoming appointment"}
+          {!loaded
+            ? "Checking the next appointment…"
+            : appointment
+              ? `${appointment.dayLabel} ${appointment.timeLabel}`
+              : "No upcoming appointment"}
         </p>
         {appointment ? (
           <p className="afc-next-appointment__who">{athleteLine(appointment, mode)}</p>

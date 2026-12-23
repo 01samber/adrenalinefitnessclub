@@ -1,5 +1,6 @@
-import { BookingStatus, PaymentStatus, UserRole } from "@prisma/client";
+import { BookingStatus, PaymentStatus, UserRole, UserStatus } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { countWeeklySessionsThisMonth } from "@/lib/weekly-occurrences";
 import { endOfMonth, startOfMonth } from "@/server/utils/dates";
 import { listOwnerPlans } from "@/server/services/pricing.service";
 
@@ -17,6 +18,7 @@ export async function getOwnerAnalytics() {
     measurementsThisMonth,
     connectedWatches,
     recentSessions,
+    weeklySessions,
   ] = await Promise.all([
     listOwnerPlans(),
     prisma.user.count({ where: { role: UserRole.CLIENT } }),
@@ -46,13 +48,18 @@ export async function getOwnerAnalytics() {
       take: 6,
       include: { client: { select: { fullName: true } } },
     }),
+    prisma.weeklySession.findMany({
+      where: { client: { status: UserStatus.ACTIVE } },
+      select: { dayOfWeek: true, startMinutes: true, durationMinutes: true },
+    }),
   ]);
 
   return {
     clients,
     paidAmountThisMonth: paidThisMonth._sum.amount?.toString() ?? "0",
     paidCountThisMonth: paidThisMonth._count,
-    sessionsThisMonth,
+    sessionsThisMonth:
+      sessionsThisMonth + countWeeklySessionsThisMonth(weeklySessions, now),
     completedSessions,
     measurementsThisMonth,
     connectedWatches,

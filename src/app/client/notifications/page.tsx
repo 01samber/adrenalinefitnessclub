@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { HeroBand } from "@/components/ui/HeroBand";
 import { ApiClientError, apiGet, apiPatch } from "@/lib/api-client";
 import { clientSidebarItems } from "@/lib/client-sidebar";
+import { countLabel } from "@/lib/count-label";
 
 interface AlertRow {
   id: string;
@@ -77,7 +78,7 @@ function ClientAlertsContent() {
             detail="A reminder arrives three days before a paid membership ends. Paying in cash is what keeps access open."
           />
           {error ? <p className="text-sm text-afc-red">{error}</p> : null}
-          <Card title="Alerts" subtitle={loading ? "Loading…" : `${items.length} notices`}>
+          <Card title="Alerts" subtitle={loading ? "Loading…" : countLabel(items.length, "notice")}>
             {items.length ? (
               <ul className="space-y-4 text-sm">
                 {items.map((item) => (

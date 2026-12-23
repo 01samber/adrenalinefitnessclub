@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
 import { ApiClientError, apiDelete, apiGet, apiPost } from "@/lib/api-client";
-import { formatRemaining } from "@/lib/gym-clock";
+import { countLabel } from "@/lib/count-label";
 import { SESSION_TIMES, WEEK_DAYS, occupancyText } from "@/lib/weekly-schedule";
 
 const REFRESH_MS = 15000;
@@ -107,7 +107,6 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
   const [busyId, setBusyId] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [phoneDay, setPhoneDay] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
   const [addClientId, setAddClientId] = useState("");
   const [adding, setAdding] = useState(false);
   const [slotDetail, setSlotDetail] = useState<OwnerSlot | null>(null);
@@ -161,12 +160,10 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
         void load().catch(() => undefined);
       }
     }, REFRESH_MS);
-    const tick = window.setInterval(() => setNow(Date.now()), 1000);
 
     return () => {
       cancelled = true;
       window.clearInterval(timer);
-      window.clearInterval(tick);
     };
   }, [load, reloadKey]);
 
@@ -194,10 +191,6 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
       : null;
   const ownerCount = openOwnerSlot?.count ?? selectedSlot?.count ?? 0;
   const activePhoneDay = phoneDay || board?.todayDayOfWeek || 1;
-  const next = board?.nextAppointment ?? null;
-  const nextLeft = next
-    ? Math.max(0, new Date(next.status === "now" ? next.endsAt : next.startsAt).getTime() - now)
-    : 0;
 
   function openSlot(slot: BoardSlot) {
     const key = slotKey(slot.dayOfWeek, slot.startMinutes);
@@ -295,24 +288,6 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
       }
     >
       {error ? <p className="mb-3 text-sm text-red-300">{error}</p> : null}
-      {next ? (
-        <div className="afc-live-board__next">
-          <div>
-            <p className="afc-live-board__next-kicker">
-              {next.status === "now" ? "Time left in this appointment" : "Time left until the next appointment"}
-            </p>
-            <p className="afc-live-board__next-when">
-              {next.dayLabel} {next.timeLabel}
-              {mode === "owner" && next.athletes?.length
-                ? ` · ${next.athletes.map((athlete) => athlete.fullName).join(", ")}`
-                : ""}
-            </p>
-          </div>
-          <p className="afc-live-board__next-left">{formatRemaining(nextLeft)}</p>
-        </div>
-      ) : board ? (
-        <p className="mb-3 text-sm text-afc-soft-grey">No upcoming appointment is booked.</p>
-      ) : null}
       {loading && !board ? (
         <p className="text-sm text-afc-soft-grey">Loading the live schedule…</p>
       ) : (
@@ -442,7 +417,7 @@ export function WeeklyScheduleBoard({ mode }: { mode: "owner" | "client" }) {
           </p>
           <p className="mt-1 text-sm text-afc-muted">
             {mode === "owner"
-              ? `${ownerCount} athlete${ownerCount === 1 ? "" : "s"} booked`
+              ? `${countLabel(ownerCount, "athlete")} booked`
               : selectedSlot.mine
                 ? occupancyText(Math.max(0, selectedSlot.count - 1))
                 : selectedSlot.count === 0

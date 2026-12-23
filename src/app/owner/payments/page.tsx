@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { CreatePaymentModal } from "@/components/owner/CreatePaymentModal";
@@ -20,6 +19,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { StatCard } from "@/components/ui/StatCard";
 import { ApiClientError, apiGet, apiPatch } from "@/lib/api-client";
+import { countLabel } from "@/lib/count-label";
 import { loadAllOwnerClients, loadAllOwnerSubscriptions } from "@/lib/owner-client-pages";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import {
@@ -68,11 +68,9 @@ function PaymentActions({
 
   return (
     <div className="afc-payment-actions">
-      <Link href={`/owner/clients/${payment.clientId}`}>
-        <Button type="button" variant="ghost" size="sm" className="min-h-[44px]">
-          Open profile
-        </Button>
-      </Link>
+      <Button href={`/owner/clients/${payment.clientId}`} variant="ghost" size="sm" className="min-h-[44px]">
+        Open profile
+      </Button>
       {actions.map((action) => (
         <Button
           key={action.status}
@@ -454,14 +452,11 @@ function PaymentsContent() {
                 headline="Monthly payment ledger — see who paid, who is pending, and what is still outstanding."
                 detail={
                   pagination
-                    ? `${summaryLabel} for selected month — page ${pagination.page} of ${Math.max(pagination.totalPages, 1)} (${pagination.total} record${pagination.total === 1 ? "" : "s"}).`
+                    ? `${summaryLabel} for selected month — page ${pagination.page} of ${Math.max(pagination.totalPages, 1)} (${countLabel(pagination.total, "record")}).`
                     : "Monthly payment ledger ready for review."
                 }
                 live
                 liveLabel="LIVE LEDGER"
-                footer={
-                  <code className="afc-hero-band__api-chip">GET /api/owner/payments</code>
-                }
               />
 
               {successMessage ? (

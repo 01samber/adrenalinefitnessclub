@@ -89,7 +89,8 @@ function ClientDashboardContent() {
   const planName =
     subscription?.plan?.name ?? data?.assignedPlan?.name ?? "—";
   const paymentNeedsAttention = isPaymentAttention(latestPayment?.status);
-  const upcomingCount = data?.upcomingBookings.length ?? 0;
+  const upcomingCount =
+    (data?.weeklySessions.length ?? 0) + (data?.upcomingBookings.length ?? 0);
 
   const clientHeroDetail = (() => {
     if (!data) return undefined;
@@ -147,9 +148,6 @@ function ClientDashboardContent() {
             detail={clientHeroDetail}
             live
             liveLabel="LIVE DATA"
-            footer={
-              <code className="afc-hero-band__api-chip">GET /api/client/me</code>
-            }
           />
 
           <ClientHeroCard data={data} />
@@ -234,6 +232,7 @@ function ClientDashboardContent() {
           />
 
           <BookingPreviewCard
+            weeklySessions={data.weeklySessions}
             upcomingBookings={data.upcomingBookings}
             recentBookings={data.recentBookings}
           />

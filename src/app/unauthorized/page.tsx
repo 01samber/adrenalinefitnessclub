@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { Button } from "@/components/ui/Button";
@@ -27,7 +26,7 @@ export default function UnauthorizedPage() {
     : session.user.role === "OWNER"
       ? "Go to owner dashboard"
       : session.user.role === "CLIENT"
-        ? "Go to client dashboard"
+        ? "Go to athlete home"
         : "Go to login";
 
   return (
@@ -52,11 +51,9 @@ export default function UnauthorizedPage() {
             You do not have clearance for this zone of the club operating system.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link href={homeHref} className="w-full sm:w-auto">
-              <Button fullWidth className="sm:min-w-[200px]">
-                {homeLabel}
-              </Button>
-            </Link>
+            <Button href={homeHref} fullWidth className="sm:min-w-[200px]">
+              {homeLabel}
+            </Button>
             {session?.user ? (
               <LogoutButton variant="secondary" className="w-full sm:w-auto" />
             ) : null}

@@ -23,6 +23,28 @@ import {
 } from "@/types/okok";
 import type { MembershipQuote } from "@/types/api";
 
+const OWNER_OKOK_PROCEDURE = {
+  title: "How an OKOK reading is saved",
+  summary: "You import the screenshot. The athlete can view the saved reading.",
+  steps: [
+    {
+      position: 1,
+      title: "Athlete weighs in",
+      instruction: "The athlete steps on the OKOK scale and waits until OKOK International shows the full reading.",
+    },
+    {
+      position: 2,
+      title: "Import the screenshot",
+      instruction: "Import a screenshot of that OKOK reading. The numbers fill the scale labels, then you save them.",
+    },
+    {
+      position: 3,
+      title: "Athlete views progress",
+      instruction: "The saved OKOK details appear for the athlete in the same order as the scale: weight, BMI, fat, muscle, water, V-fat, and basal metabolism.",
+    },
+  ],
+};
+
 interface Athlete {
   id: string;
   fullName: string;
@@ -53,11 +75,6 @@ interface ProgressPayload {
   measurements: Measurement[];
   membership: MembershipQuote | null;
   discount: { discountType: "PERCENT" | "FIXED"; value: string; note: string | null } | null;
-  appleWatchProcedure: {
-    title: string;
-    summary: string;
-    steps: { position: number; title: string; instruction: string }[];
-  } | null;
 }
 
 function formatWhen(value: string) {
@@ -246,7 +263,7 @@ function OwnerProgressContent() {
             headline="Import an OKOK screenshot. The details list fills in."
             detail="Only you can import. Athletes can view the saved reading. The list matches the OKOK Details screen: weight, BMI, fat, muscle, water, V-fat, and basal metabolism, with the status under each number."
           />
-          <AppleWatchProcedure procedure={progress?.appleWatchProcedure ?? null} />
+          <AppleWatchProcedure procedure={OWNER_OKOK_PROCEDURE} />
           <div className="max-w-md">
             <Select
               id="progress-athlete"

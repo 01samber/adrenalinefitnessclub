@@ -22,6 +22,7 @@ import { MacroCompositionRing } from "@/components/ui/MacroCompositionRing";
 import { PlayerCard } from "@/components/ui/PlayerCard";
 import { StatCard } from "@/components/ui/StatCard";
 import { ApiClientError, apiDelete, apiGet, apiPost } from "@/lib/api-client";
+import { countLabel } from "@/lib/count-label";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 import type {
   ClientBooking,
@@ -479,6 +480,7 @@ function ClientDetailContent() {
     : null;
   const latestPayment = data?.payments[0] ?? null;
   const latestMeasurement = data?.measurements[0] ?? null;
+  const weeklySessions = data?.weeklySessions ?? [];
   const completedSessions =
     data?.bookings.filter((booking) => booking.status === "COMPLETED").length ??
     0;
@@ -555,9 +557,9 @@ function ClientDetailContent() {
             <p className="mt-2 text-sm text-afc-soft-grey">
               This client may have been removed or the link is invalid.
             </p>
-            <Link href="/owner/clients" className="mt-6 inline-block">
-              <Button variant="secondary">Return to clients</Button>
-            </Link>
+            <Button href="/owner/clients" variant="secondary" className="mt-6">
+              Return to clients
+            </Button>
           </div>
         ) : error ? (
           <ErrorState message={error} onRetry={handleRetry} />
@@ -567,19 +569,12 @@ function ClientDetailContent() {
               kicker="Coach view"
               headline={`${displayUserStatus(data.user.status)} athlete profile — review membership, payments, and training data below.`}
               detail={
-                data.profile?.fitnessGoal
-                  ? `Training goal: ${data.profile.fitnessGoal}`
-                  : assignedPlanName !== "No plan assigned"
-                    ? `Assigned plan: ${assignedPlanName}`
-                    : "No training goal on file yet."
+                assignedPlanName !== "No plan assigned"
+                  ? `Assigned plan: ${assignedPlanName}`
+                  : "Review membership, payments, and training data below."
               }
               live
               liveLabel="LIVE PROFILE"
-              footer={
-                <code className="afc-hero-band__api-chip">
-                  GET /api/owner/clients/{clientId}
-                </code>
-              }
             />
 
             {accessNotice ? <p className="text-sm text-afc-light-grey">{accessNotice}</p> : null}
@@ -671,18 +666,6 @@ function ClientDetailContent() {
               }
             />
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                className="min-h-[44px] w-full sm:w-auto"
-                onClick={openEditModal}
-              >
-                Edit profile
-              </Button>
-            </div>
-
             <ClientStatusPanel
               clientId={data.user.id}
               clientName={data.user.fullName}
@@ -754,14 +737,15 @@ function ClientDetailContent() {
                 staggerIndex={3}
               />
               <StatCard
-                label="Total bookings"
-                value={data.bookings.length}
+                label="Weekly times"
+                value={weeklySessions.length}
                 accent="accent"
                 staggerIndex={4}
               />
               <StatCard
-                label="Completed sessions"
-                value={completedSessions}
+                label="One-off sessions"
+                value={data.bookings.length}
+                hint={completedSessions ? `${completedSessions} completed` : undefined}
                 accent="success"
                 staggerIndex={5}
               />
@@ -849,7 +833,7 @@ function ClientDetailContent() {
               title="Payment record"
               subtitle="Recent payment history"
               headerAction={
-                <Badge variant="outline">{data.payments.length} records</Badge>
+                <Badge variant="outline">{countLabel(data.payments.length, "record")}</Badge>
               }
             >
               {data.payments.length ? (
@@ -1054,49 +1038,73 @@ function ClientDetailContent() {
             />
 
             <Card accent="neutral" title="Session history" hover>
-              {data.bookings.length ? (
-                <>
-                  <div className="hidden lg:block">
-                    <div className="overflow-x-auto">
-                      <table className="afc-data-table w-full min-w-[36rem] text-left">
-                        <thead>
-                          <tr className="border-b border-afc-border-grey/70 bg-afc-black/30">
-                            <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-afc-soft-grey">
-                              Date / time
-                            </th>
-                            <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-afc-soft-grey">
-                              Status
-                            </th>
-                            <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-afc-soft-grey">
-                              Notes
-                            </th>
-                            <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-afc-soft-grey">
-                              Requested by
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {data.bookings.map((booking) => (
-                            <BookingRow key={booking.id} booking={booking} />
-                          ))}
-                        </tbody>
-                      </table>
+              {weeklySessions.length || data.bookings.length ? (
+                <div className="space-y-6">
+                  {weeklySessions.length ? (
+                    <div>
+                      <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-afc-soft-grey">
+                        Weekly times
+                      </p>
+                      <ul className="space-y-2">
+                        {weeklySessions.map((session) => (
+                          <li
+                            key={session.id}
+                            className="rounded-xl border border-afc-border-grey/60 bg-afc-black/30 px-4 py-3 text-sm text-afc-white"
+                          >
+                            {session.day} {session.time}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                  </div>
-                  <div className="space-y-3 lg:hidden">
-                    {data.bookings.map((booking) => (
-                      <BookingRow
-                        key={booking.id}
-                        booking={booking}
-                        stacked
-                      />
-                    ))}
-                  </div>
-                </>
+                  ) : null}
+                  {data.bookings.length ? (
+                    <div>
+                      <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-afc-soft-grey">
+                        One-off sessions
+                      </p>
+                      <div className="hidden lg:block">
+                        <div className="overflow-x-auto">
+                          <table className="afc-data-table w-full min-w-[36rem] text-left">
+                            <thead>
+                              <tr className="border-b border-afc-border-grey/70 bg-afc-black/30">
+                                <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-afc-soft-grey">
+                                  Date / time
+                                </th>
+                                <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-afc-soft-grey">
+                                  Status
+                                </th>
+                                <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-afc-soft-grey">
+                                  Notes
+                                </th>
+                                <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-afc-soft-grey">
+                                  Requested by
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {data.bookings.map((booking) => (
+                                <BookingRow key={booking.id} booking={booking} />
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                      <div className="space-y-3 lg:hidden">
+                        {data.bookings.map((booking) => (
+                          <BookingRow
+                            key={booking.id}
+                            booking={booking}
+                            stacked
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               ) : (
                 <EmptyState
                   variant="sessions"
-                  message="No sessions booked yet."
+                  message="No weekly times or one-off sessions yet."
                 />
               )}
             </Card>

@@ -9,6 +9,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { HeroBand } from "@/components/ui/HeroBand";
 import { WeeklyScheduleBoard } from "@/components/schedule/WeeklyScheduleBoard";
 import { ApiClientError, apiGet, apiPatch } from "@/lib/api-client";
+import { countLabel } from "@/lib/count-label";
 import { ownerSidebarItems } from "@/lib/owner-sidebar";
 
 interface SessionRow {
@@ -90,7 +91,7 @@ function OwnerSessionsContent() {
           <HeroBand
             kicker="Schedule"
             headline="The live gym timetable, with every athlete's name."
-            detail={loading ? "Loading the book…" : `${data?.pagination.total ?? 0} sessions on file.`}
+            detail={loading ? "Loading the book…" : `${countLabel(data?.pagination.total ?? 0, "session")} on file.`}
           />
           {error ? <p className="text-sm text-afc-red">{error}</p> : null}
           <WeeklyScheduleBoard mode="owner" />

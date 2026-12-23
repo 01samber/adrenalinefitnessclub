@@ -85,7 +85,7 @@ function PtSessionContent() {
           />
           {error ? <p className="text-sm text-afc-red">{error}</p> : null}
           {notice ? <p className="text-sm text-afc-green">{notice}</p> : null}
-          <Card title="Session price" subtitle={offer ? `${offer.currency} ${offer.price}` : "No price saved yet"}>
+          <Card title="Session price" subtitle={loading ? "Loading…" : offer ? `${offer.currency} ${offer.price}` : "No price saved yet"}>
             <form className="grid max-w-md gap-3" onSubmit={save}>
               <Input label="Price" type="number" min="1" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} required />
               <Input label="Currency" value={currency} maxLength={3} onChange={(event) => setCurrency(event.target.value.toUpperCase())} />

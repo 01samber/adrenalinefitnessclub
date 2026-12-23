@@ -13,6 +13,7 @@ import { toSafeUser } from "@/server/utils/safe-user";
 import { countUnreadNotifications, listUserNotifications } from "@/server/services/notification.service";
 import { membershipQuoteForClient } from "@/server/services/pricing.service";
 import { createTtlCache } from "@/lib/ttl-cache";
+import { dayLabel, timeLabel } from "@/lib/weekly-schedule";
 
 const clientMeCache = createTtlCache<Awaited<ReturnType<typeof loadClientMe>>>(8_000);
 const clientPaymentsCache = createTtlCache<Awaited<ReturnType<typeof loadClientPayments>>>(8_000);
@@ -45,6 +46,7 @@ async function loadClientMe(userId: string) {
     recentPayments,
     recentBodyMeasurements,
     recentBookings,
+    weeklySessions,
     progressNotes,
     membershipQuote,
   ] = await Promise.all([
@@ -87,6 +89,10 @@ async function loadClientMe(userId: string) {
       orderBy: { startTime: "desc" },
       take: 10,
     }),
+    prisma.weeklySession.findMany({
+      where: { clientId: userId },
+      orderBy: [{ dayOfWeek: "asc" }, { startMinutes: "asc" }],
+    }),
     prisma.progressNote.findMany({
       where: { clientId: userId },
       orderBy: { createdAt: "desc" },
@@ -105,6 +111,14 @@ async function loadClientMe(userId: string) {
     coachAssessment: latestMeasurement?.coachAssessment ?? null,
     upcomingBookings,
     recentBookings,
+    weeklySessions: weeklySessions.map((session) => ({
+      id: session.id,
+      dayOfWeek: session.dayOfWeek,
+      startMinutes: session.startMinutes,
+      durationMinutes: session.durationMinutes,
+      day: dayLabel(session.dayOfWeek),
+      time: timeLabel(session.startMinutes),
+    })),
     recentPayments,
     recentBodyMeasurements,
     progressNotes,

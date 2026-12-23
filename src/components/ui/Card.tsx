@@ -50,6 +50,7 @@ export function Card({
   ...props
 }: CardProps) {
   const hasHeader = Boolean(title || subtitle || headerAction);
+  const hasBody = children != null && children !== false;
 
   return (
     <div
@@ -83,17 +84,19 @@ export function Card({
         </div>
       ) : null}
 
-      <div
-        className={`relative z-[1] ${
-          hasHeader
-            ? padding === "none"
-              ? "px-5 py-4 sm:px-6"
-              : `${paddingClasses[padding]} pt-4`
-            : paddingClasses[padding]
-        }`}
-      >
-        {children}
-      </div>
+      {hasBody ? (
+        <div
+          className={`relative z-[1] ${
+            hasHeader
+              ? padding === "none"
+                ? "px-5 py-4 sm:px-6"
+                : `${paddingClasses[padding]} pt-4`
+              : paddingClasses[padding]
+          }`}
+        >
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }

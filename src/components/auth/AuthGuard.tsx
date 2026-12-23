@@ -35,6 +35,11 @@ export function AuthGuard({ requiredRole, children }: AuthGuardProps) {
       return;
     }
 
+    if (onPasswordPage && session.user.role === "CLIENT" && !needsPassword) {
+      router.replace("/client/dashboard");
+      return;
+    }
+
     if (requiredRole && session.user.role !== requiredRole) {
       router.replace("/unauthorized");
     }
@@ -50,6 +55,10 @@ export function AuthGuard({ requiredRole, children }: AuthGuardProps) {
 
   if (needsPassword && !onPasswordPage) {
     return <LoadingState fullScreen message="Choose your password..." />;
+  }
+
+  if (onPasswordPage && session.user.role === "CLIENT" && !needsPassword) {
+    return <LoadingState fullScreen message="Opening your dashboard..." />;
   }
 
   if (requiredRole && session.user.role !== requiredRole) {

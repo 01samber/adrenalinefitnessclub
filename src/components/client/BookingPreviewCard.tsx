@@ -2,9 +2,10 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/DataRow";
 import { bookingStatusVariant, formatClientDateTime } from "@/lib/client-utils";
-import type { ClientBooking } from "@/types/api";
+import type { ClientBooking, ClientWeeklySession } from "@/types/api";
 
 interface BookingPreviewCardProps {
+  weeklySessions: ClientWeeklySession[];
   upcomingBookings: ClientBooking[];
   recentBookings: ClientBooking[];
 }
@@ -31,6 +32,7 @@ function BookingItem({ booking }: { booking: ClientBooking }) {
 }
 
 export function BookingPreviewCard({
+  weeklySessions,
   upcomingBookings,
   recentBookings,
 }: BookingPreviewCardProps) {
@@ -38,21 +40,47 @@ export function BookingPreviewCard({
     (booking) =>
       !upcomingBookings.some((upcoming) => upcoming.id === booking.id),
   );
+  const upcomingCount = weeklySessions.length + upcomingBookings.length;
 
   return (
     <Card
       accent="neutral"
       title="Session schedule"
-      subtitle="Upcoming sessions and recent history"
+      subtitle="Weekly times and one-off sessions"
       headerAction={
-        <Badge variant="outline">{upcomingBookings.length} upcoming</Badge>
+        <Badge variant="outline">{upcomingCount} upcoming</Badge>
       }
       hover
     >
       <div className="space-y-6">
         <div>
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-afc-soft-grey">
-            Upcoming
+            Weekly times
+          </p>
+          {weeklySessions.length ? (
+            <ul className="space-y-3">
+              {weeklySessions.map((session) => (
+                <li
+                  key={session.id}
+                  className="afc-surface rounded-xl border-l-4 border-l-afc-gold/70 p-4"
+                >
+                  <p className="font-medium text-afc-white">
+                    {session.day} {session.time}
+                  </p>
+                  <p className="mt-1 text-xs text-afc-soft-grey/80">
+                    Repeats every week
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState message="No weekly times yet." />
+          )}
+        </div>
+
+        <div>
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-afc-soft-grey">
+            One-off sessions
           </p>
           {upcomingBookings.length ? (
             <ul className="space-y-3">
@@ -61,7 +89,7 @@ export function BookingPreviewCard({
               ))}
             </ul>
           ) : (
-            <EmptyState message="No upcoming bookings yet." />
+            <EmptyState message="No upcoming one-off sessions." />
           )}
         </div>
 

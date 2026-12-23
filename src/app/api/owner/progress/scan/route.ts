@@ -18,7 +18,12 @@ function mimeFromBytes(bytes: Buffer) {
 export async function POST(request: NextRequest) {
   try {
     await requireOwner();
-    const form = await request.formData();
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      throw new ValidationError("Choose an OKOK International screenshot");
+    }
     const file = form.get("image");
 
     if (!(file instanceof File)) {

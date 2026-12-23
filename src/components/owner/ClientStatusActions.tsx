@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { useState } from "react";
 import { ActionIcon } from "@/components/ui/ActionIcon";
 import { Button } from "@/components/ui/Button";
@@ -85,21 +84,17 @@ export function ClientStatusActions({
       </Button>    );
 
   const profileLink = (
-    <Link href={`/owner/clients/${clientId}`}>
-      <Button type="button" size="sm" variant="secondary" className="!text-xs afc-roster-action-btn">
-        <ActionIcon id="profile" />
-        Open Profile
-      </Button>
-    </Link>
+    <Button href={`/owner/clients/${clientId}`} size="sm" variant="secondary" className="!text-xs afc-roster-action-btn">
+      <ActionIcon id="profile" />
+      Open Profile
+    </Button>
   );
 
   const mobileProfileLink = (
-    <Link href={`/owner/clients/${clientId}`}>
-      <Button type="button" size="sm" variant="secondary" className="!min-h-[44px] !text-xs afc-roster-action-btn">
-        <ActionIcon id="profile" />
-        Open Profile
-      </Button>
-    </Link>
+    <Button href={`/owner/clients/${clientId}`} size="sm" variant="secondary" className="!min-h-[44px] !text-xs afc-roster-action-btn">
+      <ActionIcon id="profile" />
+      Open Profile
+    </Button>
   );
   const content =
     layout === "inline" ? (

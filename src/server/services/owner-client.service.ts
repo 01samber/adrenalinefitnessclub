@@ -10,6 +10,7 @@ import {
 } from "@prisma/client";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/api-errors";
 import { hashPassword } from "@/lib/password";
+import { dayLabel, timeLabel } from "@/lib/weekly-schedule";
 import {
   FIRST_LOGIN_PASSWORD,
   issueClientVerificationEmail,
@@ -196,7 +197,7 @@ async function loadClients(query: ClientListQuery) {
 export async function getClientById(clientId: string) {
   const user = await getClientUserOrThrow(clientId);
 
-  const [subscriptions, payments, measurements, bookings, progressNotes] =
+  const [subscriptions, payments, measurements, bookings, weeklySessions, progressNotes] =
     await Promise.all([
       prisma.subscription.findMany({
         where: { clientId },
@@ -218,6 +219,10 @@ export async function getClientById(clientId: string) {
         orderBy: { startTime: "desc" },
         take: 20,
       }),
+      prisma.weeklySession.findMany({
+        where: { clientId },
+        orderBy: [{ dayOfWeek: "asc" }, { startMinutes: "asc" }],
+      }),
       prisma.progressNote.findMany({
         where: { clientId },
         orderBy: { createdAt: "desc" },
@@ -232,6 +237,14 @@ export async function getClientById(clientId: string) {
     payments,
     measurements,
     bookings,
+    weeklySessions: weeklySessions.map((session) => ({
+      id: session.id,
+      dayOfWeek: session.dayOfWeek,
+      startMinutes: session.startMinutes,
+      durationMinutes: session.durationMinutes,
+      day: dayLabel(session.dayOfWeek),
+      time: timeLabel(session.startMinutes),
+    })),
     progressNotes,
   };
 }
