@@ -4,7 +4,7 @@ A new chat does **not** remember the previous conversation. Before any work, rea
 
 This file is the source of truth for branches, outside services, APIs, product rules, and how to test the app. It does not contain secret values. Those stay in `.env`.
 
-Last updated: 23 December 2026. The local site is running at `http://localhost:3000`. A UI check cleaned the pages and made session counts follow the weekly timetable. A backend and database check confirmed the APIs match Neon.
+Last updated: 23 December 2026. `backend` and `frontend` share the same tip after the 23 December UI and database check. The local site is running at `http://localhost:3000`.
 
 ## First message to paste into the new chat
 
@@ -45,7 +45,7 @@ Repository: `https://github.com/01samber/adrenalinefitnessclub.git`
 
 | Branch | What it is | Tip when this file was written |
 | --- | --- | --- |
-| `backend` | Current working branch. Contains the latest app code and this handover. | Same tip as `frontend` after the 23 December pentest. |
+| `backend` | Current working branch. Contains the latest app code and this handover. | Same tip as `frontend` after the 23 December UI and database check. |
 | `frontend` | Same commit as `backend`. Kept in sync after each finished change. | Same tip as `backend`. |
 | `main` | Older. Local `main` is ahead of `origin/main` and is behind `backend`. Do not treat `main` as the current product. | local `9876581`, `origin/main` is `9d5f522` |
 
@@ -62,6 +62,7 @@ Commit author used for this project: `01samber` / `samberberbara01@gmail.com`. S
 
 Recent work already on both `backend` and `frontend`:
 
+- `10c9f49` Club page cleanup, weekly session counts, and the OKOK scan validation fix.
 - `5f6aa81` Concurrent lag fixes, Neon pooler settings, and the 23 December pentest.
 - `430893e` Project handover after the 22 December security and scale check.
 - `91a8952` Security, session, and 200-athlete scale fixes, plus owner-only schedule changes.
