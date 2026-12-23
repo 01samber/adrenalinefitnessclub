@@ -3,8 +3,9 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import prisma from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import { consumeRateLimit, isRateLimited } from "@/lib/rate-limit";
 import { MEMBERSHIP_PAYMENT_MESSAGE } from "@/lib/login-errors";
+import { loadUserSnapshot } from "@/server/auth/user-snapshot";
 import { syncClientMembership } from "@/server/services/membership.service";
 import { loginSchema } from "@/server/validations/auth.validation";
 
@@ -18,26 +19,27 @@ function isLoginAllowed(status: UserStatus): boolean {
   return status === UserStatus.ACTIVE;
 }
 
+const TOKEN_REFRESH_MS = 8_000;
+
 async function refreshTokenFromDatabase(token: {
   id?: string;
   role?: unknown;
   status?: unknown;
   mustChangePassword?: boolean;
   sessionVersion?: number;
+  refreshedAt?: number;
 }) {
   if (!token.id) {
     return token;
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: token.id },
-    select: {
-      role: true,
-      status: true,
-      mustChangePassword: true,
-      sessionVersion: true,
-    },
-  });
+  const recentlyRefreshed =
+    typeof token.refreshedAt === "number" && Date.now() - token.refreshedAt < TOKEN_REFRESH_MS;
+  if (recentlyRefreshed) {
+    return token;
+  }
+
+  const user = await loadUserSnapshot(token.id);
 
   const tokenVersion =
     typeof token.sessionVersion === "number" ? token.sessionVersion : 0;
@@ -50,6 +52,7 @@ async function refreshTokenFromDatabase(token: {
   token.status = user.status;
   token.mustChangePassword = user.mustChangePassword;
   token.sessionVersion = user.sessionVersion;
+  token.refreshedAt = Date.now();
   return token;
 }
 
@@ -80,8 +83,7 @@ export const authOptions: NextAuthOptions = {
 
         const email = parsed.data.email.trim().toLowerCase();
         const password = parsed.data.password;
-        const limit = consumeRateLimit(`login:${email}`, 8, 15 * 60 * 1000);
-        if (!limit.allowed) {
+        if (isRateLimited(`login:${email}`, 8)) {
           return null;
         }
 
@@ -92,6 +94,7 @@ export const authOptions: NextAuthOptions = {
         );
 
         if (!user || !passwordMatches) {
+          consumeRateLimit(`login:${email}`, 8, 15 * 60 * 1000);
           return null;
         }
 
@@ -142,6 +145,7 @@ export const authOptions: NextAuthOptions = {
         token.status = user.status;
         token.mustChangePassword = Boolean(user.mustChangePassword);
         token.sessionVersion = user.sessionVersion ?? 0;
+        token.refreshedAt = Date.now();
       }
 
       return refreshTokenFromDatabase(token);

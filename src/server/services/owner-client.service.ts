@@ -20,6 +20,11 @@ import {
 } from "@/server/services/membership.service";
 import { createPayment } from "@/server/services/payment.service";
 import prisma from "@/lib/prisma";
+import { clearCurrentUserCache } from "@/server/auth/get-current-user";
+import { clearScheduleBoardCache } from "@/server/services/schedule.service";
+import { createTtlCache } from "@/lib/ttl-cache";
+
+const clientListCache = createTtlCache<Awaited<ReturnType<typeof loadClients>>>(8_000);
 import {
   toSafeSubscriptionWithPlan,
   type SafeSubscriptionWithPlan,
@@ -141,6 +146,10 @@ async function loadClientListSummaries(clientIds: string[]) {
 }
 
 export async function listClients(query: ClientListQuery) {
+  return clientListCache.getOrLoad(JSON.stringify(query), () => loadClients(query));
+}
+
+async function loadClients(query: ClientListQuery) {
   const { page, limit, skip } = parsePagination(query);
 
   const where = {
@@ -515,6 +524,9 @@ async function setClientStatus(
     return { user, profile };
   });
 
+  clearCurrentUserCache(clientId);
+  clearScheduleBoardCache();
+
   return {
     user: toSafeUser(result.user),
     profile: result.profile,
@@ -554,6 +566,9 @@ export async function deleteClient(clientId: string, actorUserId: string) {
       },
     });
   });
+
+  clearCurrentUserCache(clientId);
+  clearScheduleBoardCache();
 
   return { id: clientId, deleted: true as const };
 }

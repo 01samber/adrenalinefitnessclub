@@ -12,8 +12,16 @@ import { parsePagination, paginate } from "@/server/utils/pagination";
 import { toSafeUser } from "@/server/utils/safe-user";
 import { countUnreadNotifications, listUserNotifications } from "@/server/services/notification.service";
 import { membershipQuoteForClient } from "@/server/services/pricing.service";
+import { createTtlCache } from "@/lib/ttl-cache";
+
+const clientMeCache = createTtlCache<Awaited<ReturnType<typeof loadClientMe>>>(8_000);
+const clientPaymentsCache = createTtlCache<Awaited<ReturnType<typeof loadClientPayments>>>(8_000);
 
 export async function getClientMe(userId: string) {
+  return clientMeCache.getOrLoad(userId, () => loadClientMe(userId));
+}
+
+async function loadClientMe(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId, role: UserRole.CLIENT },
     include: {
@@ -107,6 +115,12 @@ export async function getClientMe(userId: string) {
 }
 
 export async function getClientPayments(userId: string, query: PaymentListQuery) {
+  return clientPaymentsCache.getOrLoad(`${userId}:${JSON.stringify(query)}`, () =>
+    loadClientPayments(userId, query),
+  );
+}
+
+async function loadClientPayments(userId: string, query: PaymentListQuery) {
   const { page, limit, skip } = parsePagination(query);
 
   const where = {

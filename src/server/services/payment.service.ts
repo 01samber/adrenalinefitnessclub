@@ -20,6 +20,9 @@ import { computeOwnerPaymentsSummary } from "@/server/utils/owner-payment-summar
 import type { OwnerPaymentsSummary } from "@/server/utils/owner-payment-summary";
 import { monthBoundsFromYYYYMM, toDateOnly } from "@/server/utils/dates";
 import { parsePagination, paginate } from "@/server/utils/pagination";
+import { createTtlCache } from "@/lib/ttl-cache";
+
+const ownerPaymentsCache = createTtlCache<Awaited<ReturnType<typeof loadOwnerPayments>>>(8_000);
 
 export type { OwnerPaymentsSummary };
 
@@ -102,6 +105,10 @@ function buildPaymentWhere(
 }
 
 export async function listOwnerPayments(query: PaymentListQuery) {
+  return ownerPaymentsCache.getOrLoad(JSON.stringify(query), () => loadOwnerPayments(query));
+}
+
+async function loadOwnerPayments(query: PaymentListQuery) {
   await syncDueMemberships();
 
   const { page, limit, skip } = parsePagination(query);

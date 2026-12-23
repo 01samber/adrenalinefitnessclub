@@ -3,6 +3,7 @@ import { UserRole } from "@prisma/client";
 import { NotFoundError, ValidationError } from "@/lib/api-errors";
 import { hashPassword } from "@/lib/password";
 import prisma from "@/lib/prisma";
+import { clearCurrentUserCache } from "@/server/auth/get-current-user";
 import { sendClientVerificationEmail } from "@/server/services/email.service";
 
 export const FIRST_LOGIN_PASSWORD = "1234";
@@ -90,4 +91,5 @@ export async function setClientPassword(userId: string, password: string) {
       sessionVersion: { increment: 1 },
     },
   });
+  clearCurrentUserCache(userId);
 }

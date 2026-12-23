@@ -9,7 +9,32 @@ import { endOfMonth, startOfMonth } from "@/server/utils/dates";
 
 export type ClientGrowthTrend = "INCREASING" | "STABLE" | "DECLINING";
 
+const DASHBOARD_CACHE_MS = 8_000;
+let dashboardCache: { at: number; data: Awaited<ReturnType<typeof buildOwnerDashboardSummary>> } | null =
+  null;
+let dashboardInFlight: Promise<Awaited<ReturnType<typeof buildOwnerDashboardSummary>>> | null = null;
+
 export async function getOwnerDashboardSummary() {
+  if (dashboardCache && Date.now() - dashboardCache.at < DASHBOARD_CACHE_MS) {
+    return dashboardCache.data;
+  }
+  if (dashboardInFlight) {
+    return dashboardInFlight;
+  }
+
+  dashboardInFlight = buildOwnerDashboardSummary()
+    .then((data) => {
+      dashboardCache = { at: Date.now(), data };
+      return data;
+    })
+    .finally(() => {
+      dashboardInFlight = null;
+    });
+
+  return dashboardInFlight;
+}
+
+async function buildOwnerDashboardSummary() {
   const now = new Date();
   const monthStart = startOfMonth(now);
   const monthEnd = endOfMonth(now);

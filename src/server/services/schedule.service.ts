@@ -14,6 +14,7 @@ import { gymParts, nextWeeklyWindow } from "@/lib/gym-clock";
 import { SESSION_TIMES, WEEK_DAYS, dayLabel, timeLabel } from "@/lib/weekly-schedule";
 import prisma from "@/lib/prisma";
 import { createAuditLog } from "@/server/services/audit-log.service";
+import { createTtlCache } from "@/lib/ttl-cache";
 import type {
   AddWeeklySessionInput,
   SlotActionInput,
@@ -298,6 +299,8 @@ export async function addWeeklySession(input: AddWeeklySessionInput, actorUserId
       throw new ConflictError("This athlete already trains at that day and time.");
     }
     throw error;
+  } finally {
+    clearScheduleBoardCache();
   }
 }
 
@@ -327,6 +330,7 @@ export async function rescheduleWeeklySession(
     throw new ValidationError("Rescheduling must keep the same number of weekly times.");
   }
 
+  clearScheduleBoardCache();
   await createAuditLog({
     actorUserId: actor.userId,
     action: "weekly_session.rescheduled",
@@ -349,6 +353,7 @@ export async function deleteWeeklySession(sessionId: string, actorUserId: string
   }
 
   await prisma.weeklySession.delete({ where: { id: session.id } });
+  clearScheduleBoardCache();
   await createAuditLog({
     actorUserId,
     action: "weekly_session.deleted",
@@ -406,18 +411,58 @@ function appointmentDayLabel(startsAt: Date) {
   }).format(startsAt);
 }
 
+const nextAppointmentCache = createTtlCache<{
+  now: string;
+  nextAppointment: NextAppointment | null;
+}>(5_000);
+
 export async function getNextAppointment(
   viewer: { role: "OWNER" | "CLIENT"; userId: string },
   now = new Date(),
+  preloadedWeeklyRows?: Array<{
+    id: string;
+    clientId: string;
+    dayOfWeek: number;
+    startMinutes: number;
+    durationMinutes: number;
+    client: { id: string; fullName: string };
+  }>,
 ): Promise<{ now: string; nextAppointment: NextAppointment | null }> {
-  const weeklyRows = await prisma.weeklySession.findMany({
-    where: {
-      client: { status: UserStatus.ACTIVE },
-      ...(viewer.role === "CLIENT" ? { clientId: viewer.userId } : {}),
-    },
-    include: { client: { select: { id: true, fullName: true } } },
-    orderBy: [{ dayOfWeek: "asc" }, { startMinutes: "asc" }, { client: { fullName: "asc" } }],
-  });
+  if (!preloadedWeeklyRows) {
+    return nextAppointmentCache.getOrLoad(`${viewer.role}:${viewer.userId}`, () =>
+      loadNextAppointment(viewer, now),
+    );
+  }
+
+  return loadNextAppointment(viewer, now, preloadedWeeklyRows);
+}
+
+async function loadNextAppointment(
+  viewer: { role: "OWNER" | "CLIENT"; userId: string },
+  now = new Date(),
+  preloadedWeeklyRows?: Array<{
+    id: string;
+    clientId: string;
+    dayOfWeek: number;
+    startMinutes: number;
+    durationMinutes: number;
+    client: { id: string; fullName: string };
+  }>,
+): Promise<{ now: string; nextAppointment: NextAppointment | null }> {
+  const loadedRows =
+    preloadedWeeklyRows ??
+    (await prisma.weeklySession.findMany({
+      where: {
+        client: { status: UserStatus.ACTIVE },
+        ...(viewer.role === "CLIENT" ? { clientId: viewer.userId } : {}),
+      },
+      include: { client: { select: { id: true, fullName: true } } },
+      orderBy: [{ dayOfWeek: "asc" }, { startMinutes: "asc" }, { client: { fullName: "asc" } }],
+    }));
+  const weeklyRows =
+    viewer.role === "CLIENT"
+      ? loadedRows.filter((row) => row.clientId === viewer.userId)
+      : loadedRows;
 
   const grouped = new Map<string, typeof weeklyRows>();
   for (const row of weeklyRows) {
@@ -502,7 +547,42 @@ export async function getNextAppointment(
   };
 }
 
+const BOARD_CACHE_MS = 5_000;
+const boardCache = new Map<string, { at: number; data: Awaited<ReturnType<typeof buildScheduleBoard>> }>();
+const boardInFlight = new Map<string, Promise<Awaited<ReturnType<typeof buildScheduleBoard>>>>();
+
+export function clearScheduleBoardCache() {
+  boardCache.clear();
+  boardInFlight.clear();
+  nextAppointmentCache.clear();
+}
+
 export async function listScheduleBoard(viewer: { role: "OWNER" | "CLIENT"; userId: string }) {
+  const key = `${viewer.role}:${viewer.userId}`;
+  const cached = boardCache.get(key);
+  if (cached && Date.now() - cached.at < BOARD_CACHE_MS) {
+    return cached.data;
+  }
+
+  const pending = boardInFlight.get(key);
+  if (pending) {
+    return pending;
+  }
+
+  const request = buildScheduleBoard(viewer)
+    .then((data) => {
+      boardCache.set(key, { at: Date.now(), data });
+      return data;
+    })
+    .finally(() => {
+      boardInFlight.delete(key);
+    });
+
+  boardInFlight.set(key, request);
+  return request;
+}
+
+async function buildScheduleBoard(viewer: { role: "OWNER" | "CLIENT"; userId: string }) {
   const rows = await prisma.weeklySession.findMany({
     where: { client: { status: UserStatus.ACTIVE } },
     include: { client: { select: { id: true, fullName: true } } },
@@ -540,7 +620,7 @@ export async function listScheduleBoard(viewer: { role: "OWNER" | "CLIENT"; user
   );
 
   const now = new Date();
-  const next = await getNextAppointment(viewer, now);
+  const next = await getNextAppointment(viewer, now, rows);
 
   return {
     timezone: "Asia/Beirut",

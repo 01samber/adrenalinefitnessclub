@@ -1,25 +1,14 @@
 import { getServerSession } from "next-auth";
 import { UserStatus, type UserRole } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
-import prisma from "@/lib/prisma";
+import {
+  clearUserSnapshot,
+  loadUserSnapshot,
+} from "@/server/auth/user-snapshot";
 import type { SessionUser } from "@/types/next-auth.d";
 
-const freshUserSelect = {
-  id: true,
-  email: true,
-  fullName: true,
-  role: true,
-  status: true,
-  mustChangePassword: true,
-  sessionVersion: true,
-} as const;
-
 export async function getFreshUserById(userId: string): Promise<SessionUser | null> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: freshUserSelect,
-  });
-
+  const user = await loadUserSnapshot(userId);
   if (!user) {
     return null;
   }
@@ -33,6 +22,10 @@ export async function getFreshUserById(userId: string): Promise<SessionUser | nu
     sessionVersion: user.sessionVersion,
     name: user.fullName,
   };
+}
+
+export function clearCurrentUserCache(userId?: string) {
+  clearUserSnapshot(userId);
 }
 
 export async function getCurrentUser(): Promise<SessionUser | null> {

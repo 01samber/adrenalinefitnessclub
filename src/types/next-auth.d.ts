@@ -28,6 +28,7 @@ declare module "next-auth/jwt" {
     status: UserStatus;
     mustChangePassword?: boolean;
     sessionVersion?: number;
+    refreshedAt?: number;
   }
 }
 

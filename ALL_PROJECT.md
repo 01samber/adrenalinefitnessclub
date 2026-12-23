@@ -4,7 +4,7 @@ A new chat does **not** remember the previous conversation. Before any work, rea
 
 This file is the source of truth for branches, outside services, APIs, product rules, and how to test the app. It does not contain secret values. Those stay in `.env`.
 
-Last updated: 22 December 2026. The last pushed handover is commit `91a8952` on `origin/backend` and `origin/frontend`. The local site was started again on 22 December 2026 and is running at `http://localhost:3000`.
+Last updated: 23 December 2026. The last pushed handover before this pass is commit `430893e` on `origin/backend` and `origin/frontend`. The local site is running at `http://localhost:3000`.
 
 ## First message to paste into the new chat
 
@@ -45,8 +45,8 @@ Repository: `https://github.com/01samber/adrenalinefitnessclub.git`
 
 | Branch | What it is | Tip when this file was written |
 | --- | --- | --- |
-| `backend` | Current working branch. Contains the latest app code and this handover. | `91a8952` Harden login and sessions, keep owner-only schedule changes, and make the club usable past 200 athletes. |
-| `frontend` | Same commit as `backend`. Kept in sync after each finished change. | `91a8952` |
+| `backend` | Current working branch. Contains the latest app code and this handover. | `430893e` Record the security and scale check in the project handover. |
+| `frontend` | Same commit as `backend`. Kept in sync after each finished change. | `430893e` |
 | `main` | Older. Local `main` is ahead of `origin/main` and is behind `backend`. Do not treat `main` as the current product. | local `9876581`, `origin/main` is `9d5f522` |
 
 `backend` and `frontend` currently contain the same code. The app is one Next.js project: pages and API routes live together. There is no separate frontend server and no separate database branch. Neon is the one shared database for the local app.
@@ -62,6 +62,7 @@ Commit author used for this project: `01samber` / `samberberbara01@gmail.com`. S
 
 Recent work already on both `backend` and `frontend`:
 
+- `430893e` Project handover after the 22 December security and scale check.
 - `91a8952` Security, session, and 200-athlete scale fixes, plus owner-only schedule changes.
 - `d260e77` Project handover file.
 - `0305f8f` Phone timetable and next-appointment countdown.
@@ -107,6 +108,8 @@ The app uses its own Next.js API routes under `src/app/api`. Those routes talk t
 - User: `neondb_owner`.
 - Host used by the app: the Neon pooler host in `DATABASE_URL`. Do not print the password.
 - Connection string is `DATABASE_URL` in `.env`. Prisma reads `.env` only.
+- Prisma adds `connection_limit=30`. When the host contains `-pooler.`, Prisma also adds `pgbouncer=true`.
+- That Neon pooler is the database load balancer. There is no HTTP reverse proxy while the site is only running on this computer.
 - Apply migrations with `npx prisma migrate deploy`.
 - On 19 December 2026, all 10 migrations were applied and the schema was up to date.
 - Neon can briefly refuse a connection even when the network is up. Retry before changing the host.
@@ -120,7 +123,7 @@ The app uses its own Next.js API routes under `src/app/api`. Those routes talk t
 - `NEXTAUTH_URL` is `http://localhost:3000`. Phone links in emails will keep pointing at localhost until this becomes the public site address.
 - Frozen users cannot sign in. The message is `Your account is frozen. Please contact the coach or gym owner.`
 - Unverified invited athletes cannot sign in. The message is `Verify your email before signing in. Open the message sent to your email.`
-- The JWT is refreshed from the database on each session read. A browser cannot clear `mustChangePassword` by calling session update.
+- The JWT reloads role, status, `mustChangePassword`, and `sessionVersion` from the database at most every 8 seconds. Concurrent requests share one user lookup. A browser cannot clear `mustChangePassword` by calling session update.
 - Changing the first password increments `sessionVersion`, so older JWTs stop working.
 - Sign-in is limited to 8 attempts per email in 15 minutes. A missing account still runs a bcrypt compare.
 - `src/proxy.ts` sends unsigned visitors from `/owner` and `/client` pages to login, and sends the wrong role to `/unauthorized`. APIs still check the signed-in user themselves.
@@ -270,6 +273,7 @@ All app APIs live under `src/app/api`. Owner routes call `requireOwner`. Athlete
 | --- | --- | --- |
 | GET/POST | `/api/auth/[...nextauth]` | Sign in and session |
 | POST | `/api/auth/verify-email` | Confirm the email token |
+| GET | `/api/health` | Database health through the Neon pooler |
 | POST | `/api/client/password` | Replace the first password |
 
 ### Owner
@@ -470,9 +474,20 @@ Result of the 22 December 2026 security and scale check:
 - Neon had 12 migrations applied, including `sessionVersion` and the new lookup indexes.
 - Terra still returned 503 because the webhook secret is empty.
 
+Result of the 23 December 2026 pentest and concurrency check:
+
+- The same defensive checks passed again: unsigned pages redirect, APIs return 401 without a session and 403 across roles, athlete boards hide names, occupancy ignores `excludeSessionId`, OKOK rejects a non-image, and Terra stays 503.
+- Remaining weekly times stayed intact: Test Client 2 of 3, and the other planned athletes were full.
+- Before the lag fixes, 60 mixed owner and athlete requests had p50 6617 ms and p95 10677 ms, with 0 failures.
+- After the lag fixes, 60 mixed requests had p50 763 ms and p95 2185 ms. 100 mixed requests had p50 533 ms and p95 1961 ms. Both runs had 0 failures.
+- Prisma uses the Neon pooler with `connection_limit=30` and `pgbouncer=true`. `/api/health` confirmed the pooler host.
+- There is still no HTTP load balancer, because the site is not deployed.
+- A first uncached read can still take a few seconds because Neon is in us-east-1. Concurrent users then share the short caches.
+
 ## Not done yet
 
 - The site is not deployed. Athletes cannot open it from their own phones away from this computer.
+- There is no HTTP load balancer in front of Next.js until the site is deployed. The Neon pooler is the database load balancer.
 - `NEXTAUTH_URL` is still localhost, so verification links only work on this computer.
 - Resend is still on the test sender `onboarding@resend.dev`, so mail to a new athlete's own address needs a verified domain first.
 - There is no installable home-screen app and no offline mode.

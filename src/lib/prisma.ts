@@ -4,11 +4,20 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+function appendParam(url: string, key: string, value: string) {
+  if (new RegExp(`[?&]${key}=`).test(url)) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}${key}=${value}`;
+}
+
 function datasourceUrl() {
   const url = process.env.DATABASE_URL;
   if (!url) return undefined;
-  if (/[?&]connection_limit=/.test(url)) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}connection_limit=10`;
+
+  let next = appendParam(url, "connection_limit", "30");
+  if (url.includes("-pooler.")) {
+    next = appendParam(next, "pgbouncer", "true");
+  }
+  return next;
 }
 
 export const prisma =

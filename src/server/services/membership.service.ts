@@ -260,6 +260,36 @@ function latestEndDate(
   return latest;
 }
 
+const MEMBERSHIP_ACCESS_CACHE_MS = 8_000;
+const membershipAccessCache = new Map<string, { at: number; blocked: boolean }>();
+const membershipAccessInFlight = new Map<string, Promise<{ blocked: boolean }>>();
+
+export async function syncClientMembershipCached(clientId: string): Promise<{
+  blocked: boolean;
+}> {
+  const cached = membershipAccessCache.get(clientId);
+  if (cached && Date.now() - cached.at < MEMBERSHIP_ACCESS_CACHE_MS) {
+    return { blocked: cached.blocked };
+  }
+
+  const pending = membershipAccessInFlight.get(clientId);
+  if (pending) {
+    return pending;
+  }
+
+  const request = syncClientMembership(clientId)
+    .then((access) => {
+      membershipAccessCache.set(clientId, { at: Date.now(), blocked: access.blocked });
+      return access;
+    })
+    .finally(() => {
+      membershipAccessInFlight.delete(clientId);
+    });
+
+  membershipAccessInFlight.set(clientId, request);
+  return request;
+}
+
 export async function syncClientMembership(clientId: string): Promise<{
   blocked: boolean;
 }> {

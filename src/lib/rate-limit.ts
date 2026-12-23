@@ -5,12 +5,30 @@ type Bucket = {
 
 const buckets = new Map<string, Bucket>();
 
+function pruneExpired(now: number) {
+  if (buckets.size < 500) return;
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
+}
+
+export function isRateLimited(key: string, limit: number): boolean {
+  const current = buckets.get(key);
+  if (!current) return false;
+  if (current.resetAt <= Date.now()) {
+    buckets.delete(key);
+    return false;
+  }
+  return current.count >= limit;
+}
+
 export function consumeRateLimit(
   key: string,
   limit: number,
   windowMs: number,
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
+  pruneExpired(now);
   const current = buckets.get(key);
 
   if (!current || current.resetAt <= now) {
